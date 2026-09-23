@@ -2,6 +2,8 @@ package com.mystrixstudio.doorsthehunt.client;
 
 import com.mystrixstudio.doorsthehunt.block.entity.DoorMasterBlockEntity;
 import com.mystrixstudio.doorsthehunt.door.DoorStructure;
+import net.minecraft.client.render.LightmapTextureManager;
+import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Direction;
@@ -16,9 +18,20 @@ public final class DoorBlockRenderer extends GeoBlockRenderer<DoorMasterBlockEnt
     public DoorBlockRenderer(BlockEntityRendererFactory.Context context) {
         super(new DoorGeoModel());
 
-        // Makes the cyan neon strips self-emissive using
-        // textures/block/puertilla_glowing.png.
+        // Bright cyan details use textures/block/puertilla_glowing.png.
         addRenderLayer(new AutoGlowingGeoLayer<>(this));
+    }
+
+    @Override
+    public void render(DoorMasterBlockEntity entity, float tickDelta, MatrixStack matrices,
+                       VertexConsumerProvider vertexConsumers, int light, int overlay) {
+        // The Hunt hangars are intentionally very dark. Rendering the base atlas
+        // with the normal block light made the whole 62x52 door appear black even
+        // though the texture was loaded correctly. Keep the actual atlas visible
+        // at full brightness; the _glowing layer and Veil lights still provide the
+        // neon/emissive effect on top of it.
+        super.render(entity, tickDelta, matrices, vertexConsumers,
+                LightmapTextureManager.MAX_LIGHT_COORDINATE, overlay);
     }
 
     @Override
@@ -28,11 +41,8 @@ public final class DoorBlockRenderer extends GeoBlockRenderer<DoorMasterBlockEnt
         DoorMasterBlockEntity door = getAnimatable();
         if (door == null) return;
 
-        // Keep Veil lights alive and synchronized with this rendered door.
         DoorVeilLights.touch(door);
 
-        // Even dimensions have their geometric center half a block away from the
-        // bottom-center-left anchor used by the multiblock.
         matrices.translate(
                 DoorStructure.centerOffset(door.getWidth()),
                 0.0,
