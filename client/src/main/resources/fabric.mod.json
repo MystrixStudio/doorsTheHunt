@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "doorsthehunt",
+  "version": "${version}",
+  "name": "Doors The Hunt - Client",
+  "description": "Client distribution with shared door logic plus GeckoLib rendering, animations and placement preview.",
+  "authors": ["MystrixStudio"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "main": ["com.mystrixstudio.doorsthehunt.DoorsTheHunt"],
+    "client": ["com.mystrixstudio.doorsthehunt.client.DoorsTheHuntClient"]
+  },
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=21",
+    "fabric-api": "*",
+    "geckolib": ">=${geckolib_version}"
+  }
+}
