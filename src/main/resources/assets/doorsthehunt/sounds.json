@@ -1,0 +1,22 @@
+{
+  "door_open": {
+    "sounds": [
+      {
+        "name": "doorsthehunt:door/door_open",
+        "stream": false,
+        "volume": 1.0,
+        "pitch": 1.0
+      }
+    ]
+  },
+  "door_close": {
+    "sounds": [
+      {
+        "name": "doorsthehunt:door/door_close",
+        "stream": false,
+        "volume": 1.0,
+        "pitch": 1.0
+      }
+    ]
+  }
+}
