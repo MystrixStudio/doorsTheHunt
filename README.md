@@ -429,3 +429,103 @@ OP audio diagnostics:
 ```
 
 These commands play the exact registered door sound without changing the door state, making it possible to test resource loading, positional audio and the 64-block radius independently from GeckoLib animation.
+
+
+## Phase 3 — Veil dynamic lighting
+
+The door now combines the Phase 2 GeckoLib emissive texture with real Veil environment lighting.
+
+### Allocation strategy
+
+Doors never allocate one light per ghost block.
+
+Light count scales with the logical size:
+
+```text
+longest side <= 10 blocks  -> 4 Veil point lights
+longest side <= 24 blocks  -> 8 Veil point lights
+larger doors               -> 12 Veil point lights
+```
+
+A `62×52×1` Hunt hangar door therefore uses exactly **12** point lights.
+
+The client also caps the system at **24 simultaneously active illuminated doors**.
+
+### Performance
+
+`DoorBlockRenderer` may render many frames per second, but Veil light data is updated only **once per Minecraft game tick per door**.
+
+Lights are removed when:
+
+- the master BlockEntity disappears/unloads;
+- the player changes dimension;
+- the door is no longer rendered for 40 ticks;
+- the player moves farther than 192 blocks from the door center;
+- the client disconnects.
+
+Only `LightRenderHandle` instances owned by Doors The Hunt are freed. The global Veil light renderer is never cleared.
+
+### Placement
+
+The light layout follows the dynamic door dimensions.
+
+For a giant door, lights are distributed across:
+
+- left side: bottom / middle / top;
+- right side: bottom / middle / top;
+- top rail: three points;
+- bottom rail: three points.
+
+This gives even wall/floor illumination without thousands of lights.
+
+### Radius
+
+The radius scales with the longest logical dimension:
+
+```text
+radius = clamp(longestSide / 4.25, 6, 18)
+```
+
+A `62×52` door therefore reaches the **18-block radius cap per Veil light**.
+
+### Color
+
+Primary light:
+
+```text
+electric cyan / blue
+R ~ 0.035
+G ~ 0.76+
+B = 1.0
+```
+
+Selected perimeter lights receive a subtle blue-violet accent to match the Hunt environment without making the entire door magenta.
+
+### State animation
+
+Brightness changes with door state:
+
+```text
+CLOSED   -> stable low-energy glow
+OPENING  -> strongest pulsing energy
+OPEN     -> stable bright glow with subtle pulse
+CLOSING  -> medium pulsing energy
+```
+
+The pulse is calculated from world time and changes only light data; it does not create/delete handles every frame.
+
+### Diagnostics
+
+Expected client log at startup:
+
+```text
+Doors The Hunt Veil lighting registered: max 12 lights/door, max 24 active doors.
+```
+
+When the first door is actually rendered close enough:
+
+```text
+Veil dynamic door lighting active. First door='...', lights=..., radius=6.0..18.0 blocks.
+```
+
+If Veil fails internally, the renderer catches the failure and continues displaying the Phase 2 base texture and GeckoLib glow.
