@@ -4,6 +4,7 @@
       {
         "name": "doorsthehunt:door/door_open",
         "stream": false,
+        "preload": true,
         "volume": 1.0,
         "pitch": 1.0
       }
@@ -14,6 +15,7 @@
       {
         "name": "doorsthehunt:door/door_close",
         "stream": false,
+        "preload": true,
         "volume": 1.0,
         "pitch": 1.0
       }
