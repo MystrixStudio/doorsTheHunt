@@ -38,6 +38,73 @@ dependencies {
     }
 }
 
+
+def audioBase64RootPath = file("src/audioBase64").absolutePath
+def generatedSoundResources = layout.buildDirectory.dir("generated/doorSounds")
+
+def prepareDoorSounds = tasks.register("prepareDoorSounds") {
+    inputs.dir(audioBase64RootPath)
+    outputs.dir(generatedSoundResources)
+
+    doLast {
+        File inputRoot = new File(audioBase64RootPath)
+        File outputRoot = outputs.files.singleFile
+
+        if (outputRoot.exists()) {
+            outputRoot.deleteDir()
+        }
+
+        File soundDir = new File(outputRoot, "assets/doorsthehunt/sounds/door")
+        if (!soundDir.mkdirs() && !soundDir.isDirectory()) {
+            throw new GradleException("Could not create generated sound directory: " + soundDir)
+        }
+
+        def sounds = [
+                door_open : [bytes: 17348, sha256: "5eab3bbefdbfddc083f34a96357420e7fea130af2c6ff8826e0d0ea6c8543e92"],
+                door_close: [bytes: 16790, sha256: "a83589da4954d765c4a6042f42f7295bcee0ba8b90fd3d84d9952917a4f5736e"]
+        ]
+
+        sounds.each { String soundName, Map expected ->
+            File sourceDir = new File(inputRoot, soundName)
+            File[] parts = sourceDir.listFiles({ File dir, String name ->
+                name.startsWith("part") && name.endsWith(".txt")
+            } as FilenameFilter)
+
+            if (parts == null || parts.length == 0) {
+                throw new GradleException("No encoded audio parts found for " + soundName)
+            }
+
+            Arrays.sort(parts, Comparator.comparingInt { File part ->
+                Integer.parseInt(part.name.substring(4, part.name.length() - 4))
+            })
+
+            StringBuilder encoded = new StringBuilder()
+            parts.each { File part ->
+                encoded.append(part.getText("UTF-8").trim())
+            }
+
+            byte[] audio = java.util.Base64.getDecoder().decode(encoded.toString())
+            if (audio.length != expected.bytes) {
+                throw new GradleException(soundName + " decoded to " + audio.length
+                        + " bytes; expected " + expected.bytes)
+            }
+
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(audio)
+            String sha256 = digest.collect { String.format("%02x", it & 0xff) }.join()
+            if (sha256 != expected.sha256) {
+                throw new GradleException(soundName + " SHA-256 mismatch: " + sha256)
+            }
+
+            new File(soundDir, soundName + ".ogg").bytes = audio
+        }
+    }
+}
+
+sourceSets.main.resources.srcDir(generatedSoundResources)
+tasks.named("processResources") {
+    dependsOn prepareDoorSounds
+}
+
 def expandedVersion = version.toString()
 def expandedLoaderVersion = loader_version.toString()
 def expandedMinecraftVersion = minecraft_version.toString()
