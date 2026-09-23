@@ -6,6 +6,13 @@ base {
     archivesName = 'doorsTheHunt-client'
 }
 
+repositories {
+    maven {
+        name = 'BlameJared Maven (Veil)'
+        url = 'https://maven.blamejared.com'
+    }
+}
+
 sourceSets {
     main {
         java.setSrcDirs([
@@ -23,18 +30,26 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
     modImplementation "software.bernie.geckolib:geckolib-fabric-${minecraft_version}:${geckolib_version}"
+
+    // Veil is client-only. Never jar-in-jar it: players install Veil separately.
+    modImplementation("foundry.veil:veil-fabric-${minecraft_version}:${veil_version}") {
+        exclude group: "maven.modrinth"
+        exclude group: "me.fallenbreath"
+    }
 }
 
 def expandedVersion = version.toString()
 def expandedLoaderVersion = loader_version.toString()
 def expandedMinecraftVersion = minecraft_version.toString()
 def expandedGeckoLibVersion = geckolib_version.toString()
+def expandedVeilVersion = veil_version.toString()
 
 processResources {
     inputs.property 'version', expandedVersion
     inputs.property 'loader_version', expandedLoaderVersion
     inputs.property 'minecraft_version', expandedMinecraftVersion
     inputs.property 'geckolib_version', expandedGeckoLibVersion
+    inputs.property 'veil_version', expandedVeilVersion
 
     // Client gets model/texture/animation resources from the shared root tree,
     // but never a second fabric.mod.json.
@@ -47,7 +62,8 @@ processResources {
                 version: expandedVersion,
                 loader_version: expandedLoaderVersion,
                 minecraft_version: expandedMinecraftVersion,
-                geckolib_version: expandedGeckoLibVersion
+                geckolib_version: expandedGeckoLibVersion,
+                veil_version: expandedVeilVersion
         )
     }
 }
