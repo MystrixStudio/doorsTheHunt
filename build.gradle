@@ -37,13 +37,24 @@ dependencies {
     modImplementation "software.bernie.geckolib:geckolib-fabric-${project.minecraft_version}:${project.geckolib_version}"
 }
 
+def expandedVersion = project.version.toString()
+def expandedLoaderVersion = project.loader_version.toString()
+def expandedMinecraftVersion = project.minecraft_version.toString()
+def expandedGeckoLibVersion = project.geckolib_version.toString()
+
 processResources {
-    inputs.property 'version', project.version
+    inputs.property 'version', expandedVersion
+    inputs.property 'loader_version', expandedLoaderVersion
+    inputs.property 'minecraft_version', expandedMinecraftVersion
+    inputs.property 'geckolib_version', expandedGeckoLibVersion
+
     filesMatching('fabric.mod.json') {
-        expand 'version': project.version,
-                'loader_version': project.loader_version,
-                'minecraft_version': project.minecraft_version,
-                'geckolib_version': project.geckolib_version
+        expand(
+                version: expandedVersion,
+                loader_version: expandedLoaderVersion,
+                minecraft_version: expandedMinecraftVersion,
+                geckolib_version: expandedGeckoLibVersion
+        )
     }
 }
 

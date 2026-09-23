@@ -10,7 +10,6 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.util.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import software.bernie.geckolib.GeckoLib;
 
 public final class DoorsTheHunt implements ModInitializer {
     public static final String MOD_ID = "doorsthehunt";
@@ -22,7 +21,6 @@ public final class DoorsTheHunt implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        GeckoLib.initialize();
         ModBlocks.register();
         ModBlockEntities.register();
         DoorNetworking.registerCommon();

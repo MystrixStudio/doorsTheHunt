@@ -3,7 +3,6 @@ package com.mystrixstudio.doorsthehunt.block;
 import com.mystrixstudio.doorsthehunt.block.entity.DoorMasterBlockEntity;
 import com.mystrixstudio.doorsthehunt.block.entity.ModBlockEntities;
 import com.mystrixstudio.doorsthehunt.door.DoorManager;
-import com.mystrixstudio.doorsthehunt.door.DoorState;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockEntityProvider;
@@ -72,13 +71,13 @@ public final class DoorMasterBlock extends BlockWithEntity implements BlockEntit
     }
 
     @Override
-    public void onBreak(World world, BlockPos pos, BlockState state, PlayerEntity player) {
+    public BlockState onBreak(World world, BlockPos pos, BlockState state, PlayerEntity player) {
         if (!world.isClient && player.hasPermissionLevel(2)) {
             BlockEntity be = world.getBlockEntity(pos);
             if (be instanceof DoorMasterBlockEntity door && !door.getDoorId().isBlank()) {
                 DoorManager.removeById(player.getServer(), door.getDoorId(), false);
             }
         }
-        super.onBreak(world, pos, state, player);
+        return super.onBreak(world, pos, state, player);
     }
 }

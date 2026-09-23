@@ -65,7 +65,7 @@ public final class DoorGhostBlock extends Block {
     }
 
     @Override
-    public void onBreak(World world, BlockPos pos, BlockState state, PlayerEntity player) {
+    public BlockState onBreak(World world, BlockPos pos, BlockState state, PlayerEntity player) {
         if (!world.isClient && player.hasPermissionLevel(2)) {
             BlockPos masterPos = getMasterPos(pos, state);
             BlockEntity be = world.getBlockEntity(masterPos);
@@ -73,6 +73,6 @@ public final class DoorGhostBlock extends Block {
                 DoorManager.removeById(player.getServer(), door.getDoorId(), false);
             }
         }
-        super.onBreak(world, pos, state, player);
+        return super.onBreak(world, pos, state, player);
     }
 }
