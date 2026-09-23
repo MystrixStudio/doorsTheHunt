@@ -26,16 +26,33 @@ import net.minecraft.world.World;
 
 public final class DoorGhostBlock extends Block {
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
-    public static final IntProperty LOCAL_X = IntProperty.of("local_x", -3, 3);
-    public static final IntProperty LOCAL_Y = IntProperty.of("local_y", 0, 6);
+
+    /*
+     * Minecraft 1.21.1 IntProperty does not allow a negative minimum.
+     * The logical local X remains -3..+3, but it is encoded into block state
+     * as 0..6 and decoded whenever the ghost resolves its master.
+     */
+    public static final IntProperty LOCAL_X = IntProperty.of("local_x", 0, DoorStructure.HALF_WIDTH * 2);
+    public static final IntProperty LOCAL_Y = IntProperty.of("local_y", 0, DoorStructure.HEIGHT - 1);
     public static final MapCodec<DoorGhostBlock> CODEC = createCodec(DoorGhostBlock::new);
 
     public DoorGhostBlock(Settings settings) {
         super(settings);
         setDefaultState(getStateManager().getDefaultState()
                 .with(FACING, Direction.NORTH)
-                .with(LOCAL_X, 0)
+                .with(LOCAL_X, encodeLocalX(0))
                 .with(LOCAL_Y, 1));
+    }
+
+    public static int encodeLocalX(int logicalX) {
+        if (logicalX < -DoorStructure.HALF_WIDTH || logicalX > DoorStructure.HALF_WIDTH) {
+            throw new IllegalArgumentException("logical local_x out of range: " + logicalX);
+        }
+        return logicalX + DoorStructure.HALF_WIDTH;
+    }
+
+    public static int decodeLocalX(int storedX) {
+        return storedX - DoorStructure.HALF_WIDTH;
     }
 
     @Override
@@ -54,7 +71,8 @@ public final class DoorGhostBlock extends Block {
     }
 
     public BlockPos getMasterPos(BlockPos pos, BlockState state) {
-        return DoorStructure.masterFromPart(pos, state.get(FACING), state.get(LOCAL_X), state.get(LOCAL_Y));
+        int logicalX = decodeLocalX(state.get(LOCAL_X));
+        return DoorStructure.masterFromPart(pos, state.get(FACING), logicalX, state.get(LOCAL_Y));
     }
 
     @Override
