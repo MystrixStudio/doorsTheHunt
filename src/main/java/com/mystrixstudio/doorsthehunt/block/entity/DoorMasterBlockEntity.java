@@ -12,6 +12,7 @@ import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.animatable.GeoBlockEntity;
@@ -73,7 +74,7 @@ public final class DoorMasterBlockEntity extends BlockEntity implements GeoBlock
         doorState = DoorState.OPENING;
         transitionStartTick = world.getTime();
         triggerAnim("door_controller", "open_trigger");
-        world.playSound(null, pos, ModSounds.DOOR_OPEN, SoundCategory.BLOCKS, 1.0F, 1.0F);
+        world.playSound(null, getSoundOrigin(), ModSounds.DOOR_OPEN, SoundCategory.BLOCKS, 1.0F, 1.0F);
         DoorManager.updateState(world.getServer(), doorId, doorState);
         sync();
         return true;
@@ -85,10 +86,25 @@ public final class DoorMasterBlockEntity extends BlockEntity implements GeoBlock
         doorState = DoorState.CLOSING;
         transitionStartTick = world.getTime();
         triggerAnim("door_controller", "close_trigger");
-        world.playSound(null, pos, ModSounds.DOOR_CLOSE, SoundCategory.BLOCKS, 1.0F, 1.0F);
+        world.playSound(null, getSoundOrigin(), ModSounds.DOOR_CLOSE, SoundCategory.BLOCKS, 1.0F, 1.0F);
         DoorManager.updateState(world.getServer(), doorId, doorState);
         sync();
         return true;
+    }
+
+    private BlockPos getSoundOrigin() {
+        Direction facing = getCachedState().contains(com.mystrixstudio.doorsthehunt.block.DoorMasterBlock.FACING)
+                ? getCachedState().get(com.mystrixstudio.doorsthehunt.block.DoorMasterBlock.FACING)
+                : Direction.NORTH;
+
+        // Play from the visual/geometric center of the door instead of the
+        // bottom master block. This makes the fixed 64-block sound radius
+        // surround the full 62x52 hangar door naturally.
+        int localY = Math.max(0, (height - 1) / 2);
+        int localX = (DoorStructure.minLocal(width) + DoorStructure.maxLocal(width)) / 2;
+        int localDepth = (DoorStructure.minLocal(depth) + DoorStructure.maxLocal(depth)) / 2;
+
+        return DoorStructure.worldPos(pos, facing, localX, localY, localDepth);
     }
 
     public boolean isCollisionEnabled() {
