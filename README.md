@@ -138,24 +138,14 @@ doorsthehunt:textures/block/puertilla.png
 doorsthehunt:textures/block/puertilla_glowing.png
 ```
 
-Phase 2 no longer trusts static PNG files committed under the shared root resources. The previous texture asset was found to be corrupt, which could make the giant door render as a nearly black rectangle.
-
-The client build now reconstructs both PNGs from validated Base64 source fragments:
+The textures are stored directly as normal PNG files in the shared resources:
 
 ```text
-client/src/textureBase64/puertilla/
-client/src/textureBase64/puertilla_glowing/
+src/main/resources/assets/doorsthehunt/textures/block/puertilla.png
+src/main/resources/assets/doorsthehunt/textures/block/puertilla_glowing.png
 ```
 
-`prepareDoorTextures` validates before packaging:
-
-- decoded byte count;
-- PNG signature;
-- IHDR;
-- exact 512×512 dimensions;
-- SHA-256.
-
-Only those generated, verified PNGs are packaged into the client JAR.
+There is no Base64 texture generation or runtime decoding.
 
 ### Dark-hangar rendering
 
