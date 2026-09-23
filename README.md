@@ -2,37 +2,122 @@
 
 Animated multiblock door system for **Fabric 1.21.1 / Java 21**.
 
+The project is owned by **MystrixStudio** and uses an original implementation. BetterDoors was only used as an architectural reference for the multiblock/ghost-block pattern; no BetterDoors source code or assets are included.
+
 ## Core architecture
 
 - One `door_master` BlockEntity per door.
-- `7×7×1` invisible ghost-block volume (`local_x`, `local_y`, `facing`) with no extra BlockEntities.
+- `7×7×1` invisible ghost-block volume: **1 master + 48 lightweight ghost blocks**.
+- Every ghost stores `local_x`, `local_y` and `facing`, allowing it to resolve the master without another BlockEntity.
 - Ghost collision delegates to the master state.
 - Server-authoritative `CLOSED → OPENING → OPEN → CLOSING` state machine.
 - Collision releases at 60% of opening and re-enables at 40% of closing.
-- Door IDs and groups persist in the server world via `PersistentState` (`doors_the_hunt.dat`).
-- Commands load the door's chunk when an ID is operated remotely.
+- Door IDs, groups, lock state, dimension, master position and facing persist in the server world through `PersistentState` (`doors_the_hunt.dat`).
+- Commands can load the master chunk when a door is operated remotely.
 - GeckoLib renders and animates the supplied `puertilla` model on the client.
-- Client mod is mandatory; the server disconnects clients that do not advertise the preview payload channel.
-- Operator placement mode shows the 7×7 volume, center/master point, blocked cells and facing direction before placement.
+- Client mod is mandatory. The dedicated server verifies that the client advertises the Doors The Hunt networking channel.
+- Operator placement mode shows the `7×7×1` volume, center/master point, blocked cells and facing direction before placement.
+- Dedicated-server code and client rendering code are separated through Loom split environment source sets.
 
-## Main commands (OP level 2)
+## Master / ghost layout
+
+The master is the **bottom-center block**:
 
 ```text
-/puerta create <id>                    # enter visual placement mode; right click confirms
+local X: -3 -2 -1  0 +1 +2 +3
+local Y:  0 .. 6
+
+███████
+███████
+███████
+███████
+███████
+███████
+███★███
+   ↑
+MASTER / CENTER
+```
+
+For a north/south-facing door:
+
+```text
+X = masterX - 3 .. masterX + 3
+Y = masterY     .. masterY + 6
+Z = masterZ
+```
+
+For an east/west-facing door:
+
+```text
+X = masterX
+Y = masterY     .. masterY + 6
+Z = masterZ - 3 .. masterZ + 3
+```
+
+## Visual placement helper
+
+Run:
+
+```text
+/puerta create hangar_01
+```
+
+Then point at the desired placement block.
+
+The client preview displays:
+
+- purple particles on the exact **CENTER / MASTER**;
+- a vertical purple center guide;
+- the exterior perimeter of the `7×7×1` ghost volume;
+- red blocker markers for occupied cells;
+- a forward electric-particle arrow showing the door facing;
+- an action-bar status showing ID, master coordinates, facing and whether placement is valid.
+
+Right-click confirms placement. `/puerta cancel` exits placement mode.
+
+## IDs
+
+Door and group IDs use Minecraft identifier syntax.
+
+Valid examples:
+
+```text
+hangar_01
+bunker/door_01
+thehunt:hangar_01
+```
+
+Using `IdentifierArgumentType` means namespaced IDs containing `:` work directly in commands.
+
+## Main commands
+
+All commands require **OP permission level 2**.
+
+```text
+/puerta create <id>                    # visual placement mode; right click confirms
 /puerta cancel
 /puerta createat <id> <x y z> [facing]
 /puerta forcecreateat <id> <x y z> [facing]
+
 /puerta open <id>
 /puerta close <id>
 /puerta toggle <id>
+
 /puerta delete <id>
 /puerta lock <id>
 /puerta unlock <id>
+
 /puerta info <id>
 /puerta list
 /puerta tp <id>
+
+/puerta center <id>                    # highlight exact master/center
 /puerta preview <id>
 /puerta preview off
+
+/puerta validate <id>                  # verify master + all 48 ghost blocks
+/puerta repair <id>                    # safely reconstruct missing/misaligned door parts
+
 /puerta group create <group>
 /puerta group delete <group>
 /puerta group add <group> <id>
@@ -45,14 +130,99 @@ Animated multiblock door system for **Fabric 1.21.1 / Java 21**.
 
 `/door` is an alias of `/puerta`.
 
-### Placement anchor
+## Server / client responsibilities
 
-The master is the **bottom-center block**. A 7-wide door occupies local X `-3..+3` and local Y `0..6`.
+### Server
+
+The server is authoritative for:
+
+- unique door IDs;
+- door registry and groups;
+- persistent door state;
+- master location and dimension;
+- facing;
+- collision state;
+- opening/closing transitions;
+- command permissions;
+- multiblock creation/deletion;
+- validation and repair.
+
+### Client
+
+The client is responsible for:
+
+- GeckoLib model rendering;
+- `puertilla` texture;
+- `idle`, `open`, `close` and `open_idle` animations;
+- placement preview;
+- center/master visual guide;
+- facing indicator.
+
+The client cannot authoritatively change a door state.
+
+## Ghost-block behavior
+
+Ghost blocks are intentionally cheap:
+
+- no BlockEntity per ghost;
+- invisible normal render type;
+- no drops;
+- resolve the master from `local_x/local_y/facing`;
+- use the master BlockEntity for collision state;
+- breaking any part as an OP removes the registered door as one multiblock.
+
+If a structure is damaged by external world editing, use:
+
+```text
+/puerta validate <id>
+/puerta repair <id>
+```
+
+Repair refuses to overwrite unrelated solid blocks.
+
+## Persistence
+
+Door metadata is saved server-side in the world through `DoorRegistryState`.
+
+Persisted fields include:
+
+```text
+id
+dimension
+master position
+facing
+state
+locked
+groups
+```
+
+The master BlockEntity also saves its operational state and transition start tick.
+
+## Model
+
+The included `puertilla` model is approximately:
+
+```text
+112 px × 109 px × 16 px
+≈ 7 blocks × 6.81 blocks × 1 block
+```
+
+The multiblock reserves `7×7×1`.
+
+Animations:
+
+```text
+idle
+open
+close
+open_idle
+```
 
 ## Dependencies
 
+- Minecraft `1.21.1`
+- Java `21`
 - Fabric Loader `>= 0.19.5`
 - Fabric API `0.116.15+1.21.1`
 - GeckoLib `4.7.7`
 
-The project uses split main/client source sets so dedicated-server code never loads client rendering classes.
