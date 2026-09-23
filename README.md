@@ -346,3 +346,40 @@ Veil >= 4.5.0 and < 4.6.0
 ```
 
 Veil is client-only for Doors The Hunt. The dedicated-server artifact has no Veil dependency.
+
+
+## Door audio
+
+Doors The Hunt registers two positional server-authoritative sounds:
+
+```text
+doorsthehunt:door_open
+doorsthehunt:door_close
+```
+
+Assets:
+
+```text
+assets/doorsthehunt/sounds/door/door_open.ogg
+assets/doorsthehunt/sounds/door/door_close.ogg
+```
+
+Both `SoundEvent` instances use a fixed **64-block audible range**.
+
+The sound origin is the geometric middle of the dynamic door, rather than the bottom master block. This is especially important for large doors such as `62×52×1`.
+
+Transition mapping:
+
+```text
+CLOSED  -> OPENING = door_open
+OPEN    -> CLOSING = door_close
+```
+
+OP audio diagnostics:
+
+```text
+/puerta soundtest <id> open
+/puerta soundtest <id> close
+```
+
+These commands play the exact registered door sound without changing the door state, making it possible to test resource loading, positional audio and the 64-block radius independently from GeckoLib animation.
