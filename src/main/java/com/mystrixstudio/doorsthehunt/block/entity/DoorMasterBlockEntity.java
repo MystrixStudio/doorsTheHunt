@@ -2,7 +2,7 @@ package com.mystrixstudio.doorsthehunt.block.entity;
 
 import com.mystrixstudio.doorsthehunt.door.DoorManager;
 import com.mystrixstudio.doorsthehunt.door.DoorState;
-import com.mystrixstudio.doorsthehunt.door.DoorStructure;
+import com.mystrixstudio.doorsthehunt.door.DoorStructure;\nimport com.mystrixstudio.doorsthehunt.sound.ModSounds;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.nbt.NbtCompound;
@@ -73,7 +73,7 @@ public final class DoorMasterBlockEntity extends BlockEntity implements GeoBlock
         doorState = DoorState.OPENING;
         transitionStartTick = world.getTime();
         triggerAnim("door_controller", "open_trigger");
-        world.playSound(null, pos, SoundEvents.BLOCK_IRON_DOOR_OPEN, SoundCategory.BLOCKS, 1.0F, 0.8F);
+        world.playSound(null, pos, ModSounds.DOOR_OPEN, SoundCategory.BLOCKS, 1.0F, 1.0F);
         DoorManager.updateState(world.getServer(), doorId, doorState);
         sync();
         return true;
@@ -85,7 +85,7 @@ public final class DoorMasterBlockEntity extends BlockEntity implements GeoBlock
         doorState = DoorState.CLOSING;
         transitionStartTick = world.getTime();
         triggerAnim("door_controller", "close_trigger");
-        world.playSound(null, pos, SoundEvents.BLOCK_IRON_DOOR_CLOSE, SoundCategory.BLOCKS, 1.0F, 0.8F);
+        world.playSound(null, pos, ModSounds.DOOR_CLOSE, SoundCategory.BLOCKS, 1.0F, 1.0F);
         DoorManager.updateState(world.getServer(), doorId, doorState);
         sync();
         return true;
