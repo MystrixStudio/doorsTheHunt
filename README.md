@@ -308,3 +308,41 @@ The server JAR does not package client rendering assets.
 - Fabric Loader `>= 0.19.5`
 - Fabric API `0.116.15+1.21.1`
 - GeckoLib `>= 4.7.7`
+
+
+## Veil lighting
+
+The client requires Veil 4.5.x and adds two complementary lighting layers:
+
+### Emissive model glow
+
+GeckoLib's `AutoGlowingGeoLayer` uses:
+
+```text
+assets/doorsthehunt/textures/block/puertilla_glowing.png
+```
+
+The bright cyan parts of the door atlas render fullbright, so the neon remains visibly illuminated in dark rooms.
+
+### Dynamic environment lighting
+
+`DoorVeilLights` owns Veil `PointLightData` handles for each rendered door.
+
+- up to 12 point lights per door, not one light per ghost block;
+- lights are distributed around the side, top and bottom edges;
+- radius scales with the logical door size and is capped at 18 blocks;
+- color is primarily cyan/electric blue with two subtle violet-blue accents;
+- brightness reacts to CLOSED / OPENING / OPEN / CLOSING;
+- occlusion is enabled;
+- handles are freed when the door unloads, changes dimension, disconnects or is no longer rendered;
+- the mod frees only its own handles and never clears Veil's global light renderer.
+
+For a `62×52×1` hangar door this gives the large model visible neon plus real colored light spill on the surrounding build without creating thousands of dynamic lights.
+
+### Client dependency
+
+```text
+Veil >= 4.5.0 and < 4.6.0
+```
+
+Veil is client-only for Doors The Hunt. The dedicated-server artifact has no Veil dependency.
