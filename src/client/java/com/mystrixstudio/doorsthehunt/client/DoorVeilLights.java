@@ -178,11 +178,20 @@ public final class DoorVeilLights {
             boolean remove = client.world == null
                     || client.player == null
                     || !client.world.getRegistryKey().getValue().toString().equals(lights.dimension)
-                    || !(client.world.getBlockEntity(lights.masterPos) instanceof DoorMasterBlockEntity door)
-                    || !lights.doorId.equals(door.getDoorId())
                     || client.world.getTime() - lights.lastTouchedTick > STALE_TICKS;
 
-            if (!remove && client.player != null) {
+            DoorMasterBlockEntity door = null;
+
+            if (!remove) {
+                if (client.world.getBlockEntity(lights.masterPos) instanceof DoorMasterBlockEntity candidate
+                        && lights.doorId.equals(candidate.getDoorId())) {
+                    door = candidate;
+                } else {
+                    remove = true;
+                }
+            }
+
+            if (!remove && door != null) {
                 Vec3d center = geometricCenter(door);
                 remove = client.player.getPos().squaredDistanceTo(center) > MAX_LIGHT_DISTANCE_SQ;
             }
