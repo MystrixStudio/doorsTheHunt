@@ -4,7 +4,7 @@ import com.mystrixstudio.doorsthehunt.block.ModBlocks;
 import com.mystrixstudio.doorsthehunt.block.entity.ModBlockEntities;
 import com.mystrixstudio.doorsthehunt.command.DoorCommands;
 import com.mystrixstudio.doorsthehunt.network.DoorNetworking;
-import com.mystrixstudio.doorsthehunt.placement.DoorPlacementSessions;
+import com.mystrixstudio.doorsthehunt.placement.DoorPlacementSessions;\nimport com.mystrixstudio.doorsthehunt.sound.ModSounds;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.util.Identifier;
@@ -22,7 +22,7 @@ public final class DoorsTheHunt implements ModInitializer {
     @Override
     public void onInitialize() {
         ModBlocks.register();
-        ModBlockEntities.register();
+        ModBlockEntities.register();\n        ModSounds.register();
         DoorNetworking.registerCommon();
         DoorCommands.register();
         DoorPlacementSessions.register();
