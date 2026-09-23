@@ -6,6 +6,7 @@ import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Direction;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
+import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
 public final class DoorBlockRenderer extends GeoBlockRenderer<DoorMasterBlockEntity> {
     private static final float MODEL_BASE_WIDTH_BLOCKS = 7.0F;
@@ -14,6 +15,10 @@ public final class DoorBlockRenderer extends GeoBlockRenderer<DoorMasterBlockEnt
 
     public DoorBlockRenderer(BlockEntityRendererFactory.Context context) {
         super(new DoorGeoModel());
+
+        // Makes the cyan neon strips self-emissive using
+        // textures/block/puertilla_glowing.png.
+        addRenderLayer(new AutoGlowingGeoLayer<>(this));
     }
 
     @Override
