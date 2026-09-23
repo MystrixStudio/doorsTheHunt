@@ -6,3 +6,6 @@ pluginManagement {
 }
 
 rootProject.name = 'doorsTheHunt'
+
+include 'server'
+include 'client'
