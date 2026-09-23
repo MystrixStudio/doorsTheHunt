@@ -255,3 +255,95 @@ open_idle
 - Fabric Loader `>= 0.19.5`
 - Fabric API `0.116.15+1.21.1`
 - GeckoLib `4.7.7`
+
+
+## Separate server/client distributions
+
+The project builds **two different deployable JARs**:
+
+```text
+server/build/libs/doorsTheHunt-server-1.0.0.jar
+client/build/libs/doorsTheHunt-client-1.0.0.jar
+```
+
+A convenience task also copies both remapped artifacts to:
+
+```text
+build/dist/
+├── doorsTheHunt-server-1.0.0.jar
+└── doorsTheHunt-client-1.0.0.jar
+```
+
+Build everything with:
+
+```powershell
+.\gradlew clean build
+```
+
+Or independently:
+
+```powershell
+.\gradlew :server:build
+.\gradlew :client:build
+```
+
+### Installation
+
+Dedicated server:
+
+```text
+mods/
+├── doorsTheHunt-server-1.0.0.jar
+├── fabric-api-...
+└── geckolib-...
+```
+
+Player client:
+
+```text
+mods/
+├── doorsTheHunt-client-1.0.0.jar
+├── fabric-api-...
+└── geckolib-...
+```
+
+Do **not** install both Doors The Hunt JARs in the same environment. They are environment-specific builds of the same mod ID and protocol.
+
+The server build contains:
+
+- block and BlockEntity registration;
+- 7×7×1 master/ghost multiblock logic;
+- door registry and PersistentState;
+- OP commands;
+- right-click authorization;
+- collision/state machine;
+- networking payload definitions and server synchronization.
+
+The client build contains the same shared gameplay/protocol classes required to understand the server plus:
+
+- GeckoLib renderer;
+- `puertilla` model/texture/animations;
+- visual placement preview;
+- center/master helper;
+- client payload receiver.
+
+The dedicated-server JAR does not package the client renderer or visual assets.
+
+## Minecraft 1.21.1 ghost coordinate encoding
+
+Minecraft 1.21.1 does not allow an `IntProperty` whose minimum is negative.
+
+Therefore ghost X coordinates are represented as:
+
+```text
+logical local_x   stored BlockState local_x
+      -3                    0
+      -2                    1
+      -1                    2
+       0                    3
+      +1                    4
+      +2                    5
+      +3                    6
+```
+
+The door geometry and master calculation still use logical coordinates `-3..+3`; only the serialized block-state value is encoded as `0..6`.
