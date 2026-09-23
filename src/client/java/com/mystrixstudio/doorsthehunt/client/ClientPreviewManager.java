@@ -12,10 +12,16 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
 public final class ClientPreviewManager {
+    private static final int MAX_BLOCKER_PARTICLES = 128;
+    private static final int MAX_PERIMETER_PARTICLES = 320;
+
     private static byte mode = PreviewPayload.OFF;
     private static String doorId = "";
     private static BlockPos fixedPos = BlockPos.ORIGIN;
     private static Direction fixedFacing = Direction.NORTH;
+    private static int width = DoorStructure.DEFAULT_WIDTH;
+    private static int height = DoorStructure.DEFAULT_HEIGHT;
+    private static int depth = DoorStructure.DEFAULT_DEPTH;
     private static int tickCounter;
 
     private ClientPreviewManager() {}
@@ -25,6 +31,9 @@ public final class ClientPreviewManager {
         doorId = payload.doorId();
         fixedPos = payload.pos();
         fixedFacing = payload.facing();
+        width = payload.width();
+        height = payload.height();
+        depth = payload.depth();
     }
 
     public static void tick(MinecraftClient client) {
@@ -35,10 +44,15 @@ public final class ClientPreviewManager {
         Direction facing;
 
         if (mode == PreviewPayload.PLACEMENT) {
-            if (!(client.crosshairTarget instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
-                client.player.sendMessage(Text.literal("[Doors] " + doorId + " | apunta a un bloque para previsualizar"), true);
+            if (!(client.crosshairTarget instanceof BlockHitResult hit)
+                    || hit.getType() != HitResult.Type.BLOCK) {
+                client.player.sendMessage(
+                        Text.literal("[Doors] " + doorId + " | apunta a un bloque para previsualizar"),
+                        true
+                );
                 return;
             }
+
             master = hit.getBlockPos().offset(hit.getSide());
             facing = client.player.getHorizontalFacing();
         } else {
@@ -47,10 +61,11 @@ public final class ClientPreviewManager {
         }
 
         int blocked = 0;
-        for (DoorStructure.Part part : DoorStructure.parts(master, facing)) {
-            if (mode == PreviewPayload.FIXED) continue;
-            var state = client.world.getBlockState(part.pos());
-            if (!state.isAir() && !state.isReplaceable()) blocked++;
+        if (mode == PreviewPayload.PLACEMENT) {
+            for (DoorStructure.Part part : DoorStructure.parts(master, facing, width, height, depth)) {
+                var state = client.world.getBlockState(part.pos());
+                if (!state.isAir() && !state.isReplaceable()) blocked++;
+            }
         }
 
         boolean valid = mode == PreviewPayload.FIXED || blocked == 0;
@@ -58,35 +73,41 @@ public final class ClientPreviewManager {
                 ? "PUERTA REGISTRADA"
                 : valid ? "✓ ESPACIO VÁLIDO" : "✕ BLOQUEADO (" + blocked + ")";
 
+        String centerHint = (width & 1) == 0 || (depth & 1) == 0
+                ? " | centro geométrico entre bloques"
+                : "";
+
         client.player.sendMessage(
                 Text.literal("[Doors] " + doorId
-                        + " | CENTRO/MASTER " + master.getX() + " " + master.getY() + " " + master.getZ()
+                        + " | ANCLA " + master.getX() + " " + master.getY() + " " + master.getZ()
                         + " | " + facing.asString().toUpperCase()
-                        + " | 7x7x1"
+                        + " | " + width + "x" + height + "x" + depth
+                        + centerHint
                         + " | " + status),
                 true
         );
 
-        // Particle preview is client-only. Rendering every 4 ticks keeps it visible
-        // without flooding the server or network with particles.
         if ((tickCounter & 3) != 0) return;
         renderPreview(client.world, master, facing, valid);
     }
 
     private static void renderPreview(ClientWorld world, BlockPos master, Direction facing, boolean valid) {
-        for (DoorStructure.Part part : DoorStructure.parts(master, facing)) {
+        int blockerParticles = 0;
+        int perimeterParticles = 0;
+
+        for (DoorStructure.Part part : DoorStructure.parts(master, facing, width, height, depth)) {
             BlockPos pos = part.pos();
-            boolean blocked = mode == PreviewPayload.PLACEMENT
-                    && !world.getBlockState(pos).isAir()
-                    && !world.getBlockState(pos).isReplaceable();
 
             if (part.isMaster()) {
                 renderMaster(world, pos);
                 continue;
             }
 
-            // Mark blockers anywhere in the volume.
-            if (blocked) {
+            boolean blocked = mode == PreviewPayload.PLACEMENT
+                    && !world.getBlockState(pos).isAir()
+                    && !world.getBlockState(pos).isReplaceable();
+
+            if (blocked && blockerParticles < MAX_BLOCKER_PARTICLES) {
                 world.addParticle(
                         ParticleTypes.ANGRY_VILLAGER,
                         pos.getX() + 0.5,
@@ -94,15 +115,12 @@ public final class ClientPreviewManager {
                         pos.getZ() + 0.5,
                         0, 0, 0
                 );
+                blockerParticles++;
                 continue;
             }
 
-            // Draw the perimeter of the 7x7 ghost volume instead of filling all 48 cells.
-            boolean perimeter = Math.abs(part.localX()) == DoorStructure.HALF_WIDTH
-                    || part.localY() == 0
-                    || part.localY() == DoorStructure.HEIGHT - 1;
-
-            if (perimeter) {
+            if (part.isPerimeter(width, height, depth)
+                    && perimeterParticles < MAX_PERIMETER_PARTICLES) {
                 world.addParticle(
                         valid ? ParticleTypes.END_ROD : ParticleTypes.SMOKE,
                         pos.getX() + 0.5,
@@ -110,10 +128,11 @@ public final class ClientPreviewManager {
                         pos.getZ() + 0.5,
                         0, 0, 0
                 );
+                perimeterParticles++;
             }
         }
 
-        renderCenterColumn(world, master);
+        renderGeometricCenter(world, master, facing);
         renderFacingArrow(world, master, facing);
     }
 
@@ -122,7 +141,6 @@ public final class ClientPreviewManager {
         double y = master.getY() + 0.2;
         double z = master.getZ() + 0.5;
 
-        // Purple cluster = exact bottom-center master block.
         world.addParticle(ParticleTypes.WITCH, x, y, z, 0, 0.02, 0);
         world.addParticle(ParticleTypes.WITCH, x + 0.22, y, z, 0, 0, 0);
         world.addParticle(ParticleTypes.WITCH, x - 0.22, y, z, 0, 0, 0);
@@ -130,30 +148,49 @@ public final class ClientPreviewManager {
         world.addParticle(ParticleTypes.WITCH, x, y, z - 0.22, 0, 0, 0);
     }
 
-    private static void renderCenterColumn(ClientWorld world, BlockPos master) {
-        double x = master.getX() + 0.5;
-        double z = master.getZ() + 0.5;
+    private static void renderGeometricCenter(ClientWorld world, BlockPos master, Direction facing) {
+        Direction right = DoorStructure.right(facing);
+        double lateralOffset = DoorStructure.centerOffset(width);
+        double depthOffset = DoorStructure.centerOffset(depth);
 
-        // Vertical guide makes the middle obvious even when looking from the side.
-        for (int y = 0; y < DoorStructure.HEIGHT; y++) {
+        double x = master.getX() + 0.5
+                + right.getOffsetX() * lateralOffset
+                + facing.getOffsetX() * depthOffset;
+        double z = master.getZ() + 0.5
+                + right.getOffsetZ() * lateralOffset
+                + facing.getOffsetZ() * depthOffset;
+
+        int step = Math.max(1, height / 64);
+        for (int y = 0; y < height; y += step) {
             world.addParticle(
-                    ParticleTypes.WITCH,
+                    ParticleTypes.END_ROD,
                     x,
                     master.getY() + 0.5 + y,
                     z,
-                    0, 0.005, 0
+                    0, 0.002, 0
             );
         }
     }
 
     private static void renderFacingArrow(ClientWorld world, BlockPos master, Direction facing) {
+        Direction right = DoorStructure.right(facing);
+        double lateralOffset = DoorStructure.centerOffset(width);
+        double depthOffset = DoorStructure.centerOffset(depth);
+
+        double centerX = master.getX() + 0.5
+                + right.getOffsetX() * lateralOffset
+                + facing.getOffsetX() * depthOffset;
+        double centerZ = master.getZ() + 0.5
+                + right.getOffsetZ() * lateralOffset
+                + facing.getOffsetZ() * depthOffset;
+
         for (int i = 1; i <= 5; i++) {
             double distance = 0.45 + i * 0.30;
             world.addParticle(
                     ParticleTypes.ELECTRIC_SPARK,
-                    master.getX() + 0.5 + facing.getOffsetX() * distance,
+                    centerX + facing.getOffsetX() * distance,
                     master.getY() + 1.15,
-                    master.getZ() + 0.5 + facing.getOffsetZ() * distance,
+                    centerZ + facing.getOffsetZ() * distance,
                     0, 0, 0
             );
         }
