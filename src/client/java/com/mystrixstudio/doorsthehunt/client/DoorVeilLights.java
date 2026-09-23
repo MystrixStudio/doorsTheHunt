@@ -37,6 +37,7 @@ public final class DoorVeilLights {
     private static final Map<String, DoorLights> ACTIVE = new HashMap<>();
 
     private static final int MAX_LIGHTS = 12;
+    private static final int MAX_ACTIVE_DOORS = 24;
     private static final long STALE_TICKS = 40L;
     private static final double MAX_LIGHT_DISTANCE = 192.0;
     private static final double MAX_LIGHT_DISTANCE_SQ = MAX_LIGHT_DISTANCE * MAX_LIGHT_DISTANCE;
@@ -45,9 +46,17 @@ public final class DoorVeilLights {
     private static final float MIN_RADIUS = 6.0F;
     private static final float MAX_RADIUS = 18.0F;
 
+    private static boolean activationLogged;
+
     private DoorVeilLights() {}
 
     public static void register() {
+        DoorsTheHunt.LOGGER.info(
+                "Doors The Hunt Veil lighting registered: max {} lights/door, max {} active doors.",
+                MAX_LIGHTS,
+                MAX_ACTIVE_DOORS
+        );
+
         ClientTickEvents.END_CLIENT_TICK.register(DoorVeilLights::tick);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> freeAll());
     }
@@ -77,6 +86,13 @@ public final class DoorVeilLights {
         String key = key(dimension, door);
 
         DoorLights lights = ACTIVE.get(key);
+
+        if (lights == null && ACTIVE.size() >= MAX_ACTIVE_DOORS) {
+            // Existing entries are culled every client tick. Refuse to allocate
+            // additional Veil lights until a slot becomes free.
+            return;
+        }
+
         if (lights == null || !lights.valid()) {
             if (lights != null) lights.free();
 
@@ -84,6 +100,18 @@ public final class DoorVeilLights {
             if (lights == null) return;
 
             ACTIVE.put(key, lights);
+
+            if (!activationLogged) {
+                activationLogged = true;
+                DoorsTheHunt.LOGGER.info(
+                        "Veil dynamic door lighting active. First door='{}', lights={}, radius={}..{} blocks.",
+                        door.getDoorId(),
+                        lights.handles.size(),
+                        MIN_RADIUS,
+                        MAX_RADIUS
+                );
+            }
+
             DoorsTheHunt.LOGGER.debug(
                     "Created {} Veil lights for door '{}' at {}",
                     lights.handles.size(),
