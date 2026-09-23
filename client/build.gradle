@@ -222,6 +222,9 @@ processResources {
         // build injects verified generated versions from src/textureBase64.
         exclude 'assets/doorsthehunt/textures/block/puertilla.png'
         exclude 'assets/doorsthehunt/textures/block/puertilla_glowing.png'
+        // Phase 1 audio is also generated and verified at build time.
+        exclude 'assets/doorsthehunt/sounds/door/door_open.ogg'
+        exclude 'assets/doorsthehunt/sounds/door/door_close.ogg'
     }
 
     filesMatching('fabric.mod.json') {
