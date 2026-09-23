@@ -54,6 +54,7 @@ public final class DoorVeilLights {
             ACTIVE.put(key, lights);
         }
 
+        lights.lastTouchedTick = world.getTime();
         lights.update(door);
     }
 
@@ -94,7 +95,8 @@ public final class DoorVeilLights {
             if (client.world == null
                     || !client.world.getRegistryKey().getValue().toString().equals(lights.dimension)
                     || !(client.world.getBlockEntity(lights.masterPos) instanceof DoorMasterBlockEntity door)
-                    || !lights.doorId.equals(door.getDoorId())) {
+                    || !lights.doorId.equals(door.getDoorId())
+                    || client.world.getTime() - lights.lastTouchedTick > 40L) {
                 lights.free();
                 it.remove();
             }
@@ -111,6 +113,7 @@ public final class DoorVeilLights {
         private final String dimension;
         private final BlockPos masterPos;
         private final List<LightRenderHandle<PointLightData>> handles;
+        private long lastTouchedTick;
 
         private DoorLights(String doorId, String dimension, BlockPos masterPos,
                            List<LightRenderHandle<PointLightData>> handles) {
@@ -118,6 +121,7 @@ public final class DoorVeilLights {
             this.dimension = dimension;
             this.masterPos = masterPos;
             this.handles = handles;
+            this.lastTouchedTick = 0L;
         }
 
         private boolean valid() {
@@ -187,10 +191,13 @@ public final class DoorVeilLights {
                         + right.getOffsetZ() * (sample.localX - DoorStructure.centerOffset(width))
                         + facing.getOffsetZ() * FRONT_OFFSET;
 
-                boolean magenta = (i % 4 == 1) || (i % 4 == 2);
-                float red = magenta ? 0.95F : 0.05F;
-                float green = magenta ? 0.10F : 0.78F;
-                float blue = magenta ? 0.78F : 1.00F;
+                // Match the supplied door atlas: predominantly cyan/electric blue.
+                // Two subtle violet-blue accents keep some depth without turning
+                // the whole hangar magenta.
+                boolean accent = i == 4 || i == 7;
+                float red = accent ? 0.22F : 0.04F;
+                float green = accent ? 0.52F : 0.78F;
+                float blue = 1.00F;
 
                 handle.getLightData()
                         .setPosition(x, y, z)
