@@ -41,6 +41,7 @@ def expandedVersion = project.version.toString()
 def expandedLoaderVersion = project.loader_version.toString()
 def expandedMinecraftVersion = project.minecraft_version.toString()
 def expandedGeckoLibVersion = project.geckolib_version.toString()
+def expandedArchiveBaseName = project.archives_base_name.toString()
 
 processResources {
     inputs.property 'version', expandedVersion
@@ -70,6 +71,6 @@ java {
 
 jar {
     from('LICENSE') {
-        rename { "${it}_${project.archives_base_name}" }
+        rename { fileName -> "${fileName}_${expandedArchiveBaseName}" }
     }
 }
