@@ -23,6 +23,9 @@ public final class DoorBlockRenderer extends GeoBlockRenderer<DoorMasterBlockEnt
         DoorMasterBlockEntity door = getAnimatable();
         if (door == null) return;
 
+        // Keep Veil lights alive and synchronized with this rendered door.
+        DoorVeilLights.touch(door);
+
         // Even dimensions have their geometric center half a block away from the
         // bottom-center-left anchor used by the multiblock.
         matrices.translate(
