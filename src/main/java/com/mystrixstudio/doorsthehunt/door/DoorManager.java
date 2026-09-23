@@ -102,7 +102,7 @@ public final class DoorManager {
         }
         return ModBlocks.DOOR_GHOST.getDefaultState()
                 .with(DoorGhostBlock.FACING, facing)
-                .with(DoorGhostBlock.LOCAL_X, part.localX())
+                .with(DoorGhostBlock.LOCAL_X, DoorGhostBlock.encodeLocalX(part.localX()))
                 .with(DoorGhostBlock.LOCAL_Y, part.localY());
     }
 
@@ -146,7 +146,7 @@ public final class DoorManager {
                     continue;
                 }
                 if (actual.get(DoorGhostBlock.FACING) != record.facing()
-                        || actual.get(DoorGhostBlock.LOCAL_X) != part.localX()
+                        || actual.get(DoorGhostBlock.LOCAL_X) != DoorGhostBlock.encodeLocalX(part.localX())
                         || actual.get(DoorGhostBlock.LOCAL_Y) != part.localY()) {
                     issues.add("ghost desalineado en " + pos(part.pos()));
                 }
@@ -206,7 +206,7 @@ public final class DoorManager {
         }
         return state.isOf(ModBlocks.DOOR_GHOST)
                 && state.get(DoorGhostBlock.FACING) == facing
-                && state.get(DoorGhostBlock.LOCAL_X) == part.localX()
+                && state.get(DoorGhostBlock.LOCAL_X) == DoorGhostBlock.encodeLocalX(part.localX())
                 && state.get(DoorGhostBlock.LOCAL_Y) == part.localY();
     }
 
