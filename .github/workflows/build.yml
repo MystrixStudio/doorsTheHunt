@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feature/ghost-multiblock-v2 ]
   pull_request:
 
 jobs:
@@ -17,11 +17,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.5.1'
-      - name: Build with Gradle Wrapper
-        run: ./gradlew build --stacktrace
-      - uses: actions/upload-artifact@v4
+      - name: Build server and client JARs
+        run: ./gradlew clean build --stacktrace
+      - name: Upload deployable JARs
+        uses: actions/upload-artifact@v4
         if: success()
-        continue-on-error: true
         with:
-          name: doorsTheHunt-build
-          path: build/libs/*.jar
+          name: doorsTheHunt-jars
+          path: build/dist/*.jar
+          if-no-files-found: error
