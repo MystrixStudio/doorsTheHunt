@@ -1,0 +1,28 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "idle": {"loop": true},
+    "open": {
+      "animation_length": 0.91667,
+      "bones": {
+        "lower_door": {"position": {"0":{"vector":[0,0,0]},"0.25":{"vector":[0,-8,0]},"0.5":{"vector":[0,0,0]},"0.91667":{"vector":[0,-51,0]}}},
+        "upper_door": {"position": {"0":{"vector":[0,0,0]},"0.25":{"vector":[0,5,0]},"0.5":{"vector":[0,0,0]},"0.91667":{"vector":[0,57,0]}}}
+      }
+    },
+    "close": {
+      "animation_length": 0.91667,
+      "bones": {
+        "lower_door": {"position": {"0.875":{"vector":[0,0,0]},"0.58333":{"vector":[0,-8,0]},"0.33333":{"vector":[0,0,0]},"0":{"vector":[0,-51,0]}}},
+        "upper_door": {"position": {"0.875":{"vector":[0,0,0]},"0.58333":{"vector":[0,5,0]},"0.33333":{"vector":[0,0,0]},"0":{"vector":[0,57,0]}}}
+      }
+    },
+    "open_idle": {
+      "loop": true,
+      "animation_length": 0.91667,
+      "bones": {
+        "lower_door": {"position": {"0.91667":{"vector":[0,-51,0]}}},
+        "upper_door": {"position": {"0.91667":{"vector":[0,57,0]}}}
+      }
+    }
+  }
+}

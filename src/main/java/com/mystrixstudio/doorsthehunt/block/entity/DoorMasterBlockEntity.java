@@ -1,0 +1,154 @@
+package com.mystrixstudio.doorsthehunt.block.entity;
+
+import com.mystrixstudio.doorsthehunt.block.DoorMasterBlock;
+import com.mystrixstudio.doorsthehunt.door.DoorManager;
+import com.mystrixstudio.doorsthehunt.door.DoorState;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
+import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
+import software.bernie.geckolib.animatable.GeoBlockEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.animation.PlayState;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.util.GeckoLibUtil;
+
+public final class DoorMasterBlockEntity extends BlockEntity implements GeoBlockEntity {
+    public static final int TRANSITION_TICKS = 18;
+    private static final RawAnimation IDLE_CLOSED = RawAnimation.begin().thenLoop("idle");
+    private static final RawAnimation IDLE_OPEN = RawAnimation.begin().thenLoop("open_idle");
+    private static final RawAnimation OPEN = RawAnimation.begin().thenPlay("open");
+    private static final RawAnimation CLOSE = RawAnimation.begin().thenPlay("close");
+
+    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+    private String doorId = "";
+    private DoorState doorState = DoorState.CLOSED;
+    private long transitionStartTick;
+
+    public DoorMasterBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlockEntities.DOOR_MASTER, pos, state);
+    }
+
+    public String getDoorId() { return doorId; }
+    public DoorState getDoorState() { return doorState; }
+    public long getTransitionStartTick() { return transitionStartTick; }
+
+    public void initialize(String id, DoorState state) {
+        this.doorId = id;
+        this.doorState = state;
+        this.transitionStartTick = 0L;
+        sync();
+    }
+
+    public boolean open() {
+        if (world == null || world.isClient || doorState == DoorState.OPEN || doorState == DoorState.OPENING) return false;
+        doorState = DoorState.OPENING;
+        transitionStartTick = world.getTime();
+        triggerAnim("door_controller", "open_trigger");
+        world.playSound(null, pos, SoundEvents.BLOCK_IRON_DOOR_OPEN, SoundCategory.BLOCKS, 1.0F, 0.8F);
+        DoorManager.updateState(world.getServer(), doorId, doorState);
+        sync();
+        return true;
+    }
+
+    public boolean close() {
+        if (world == null || world.isClient || doorState == DoorState.CLOSED || doorState == DoorState.CLOSING) return false;
+        doorState = DoorState.CLOSING;
+        transitionStartTick = world.getTime();
+        triggerAnim("door_controller", "close_trigger");
+        world.playSound(null, pos, SoundEvents.BLOCK_IRON_DOOR_CLOSE, SoundCategory.BLOCKS, 1.0F, 0.8F);
+        DoorManager.updateState(world.getServer(), doorId, doorState);
+        sync();
+        return true;
+    }
+
+    public boolean isCollisionEnabled() {
+        if (world == null) return doorState != DoorState.OPEN;
+        double progress = Math.min(1.0, Math.max(0.0, (world.getTime() - transitionStartTick) / (double) TRANSITION_TICKS));
+        return switch (doorState) {
+            case CLOSED -> true;
+            case OPEN -> false;
+            case OPENING -> progress < 0.60;
+            case CLOSING -> progress >= 0.40;
+        };
+    }
+
+    public static void serverTick(World world, BlockPos pos, BlockState state, DoorMasterBlockEntity door) {
+        if (world.isClient) return;
+        if (door.doorState != DoorState.OPENING && door.doorState != DoorState.CLOSING) return;
+        if (world.getTime() - door.transitionStartTick < TRANSITION_TICKS) return;
+
+        door.doorState = door.doorState == DoorState.OPENING ? DoorState.OPEN : DoorState.CLOSED;
+        DoorManager.updateState(world.getServer(), door.doorId, door.doorState);
+        door.sync();
+    }
+
+    private PlayState animationPredicate(AnimationState<DoorMasterBlockEntity> animationState) {
+        if (doorState == DoorState.OPEN || doorState == DoorState.OPENING) {
+            animationState.getController().setAnimation(IDLE_OPEN);
+        } else {
+            animationState.getController().setAnimation(IDLE_CLOSED);
+        }
+        return PlayState.CONTINUE;
+    }
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "door_controller", 0, this::animationPredicate)
+                .triggerableAnim("open_trigger", OPEN)
+                .triggerableAnim("close_trigger", CLOSE));
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return cache;
+    }
+
+    @Override
+    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
+        super.writeNbt(nbt, registries);
+        nbt.putString("DoorId", doorId);
+        nbt.putString("DoorState", doorState.name());
+        nbt.putLong("TransitionStart", transitionStartTick);
+    }
+
+    @Override
+    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
+        super.readNbt(nbt, registries);
+        doorId = nbt.getString("DoorId");
+        transitionStartTick = nbt.getLong("TransitionStart");
+        try {
+            doorState = DoorState.valueOf(nbt.getString("DoorState"));
+        } catch (IllegalArgumentException ignored) {
+            doorState = DoorState.CLOSED;
+        }
+    }
+
+    @Override
+    public @Nullable BlockEntityUpdateS2CPacket toUpdatePacket() {
+        return BlockEntityUpdateS2CPacket.create(this);
+    }
+
+    @Override
+    public NbtCompound toInitialChunkDataNbt(RegistryWrapper.WrapperLookup registries) {
+        return createNbt(registries);
+    }
+
+    private void sync() {
+        markDirty();
+        if (world instanceof ServerWorld serverWorld) {
+            serverWorld.getChunkManager().markForUpdate(pos);
+            serverWorld.updateListeners(pos, getCachedState(), getCachedState(), 3);
+        }
+    }
+}
