@@ -4,10 +4,13 @@ import com.mystrixstudio.doorsthehunt.DoorsTheHunt;
 import com.mystrixstudio.doorsthehunt.block.entity.DoorMasterBlockEntity;
 import com.mystrixstudio.doorsthehunt.door.DoorStructure;
 import net.minecraft.client.render.LightmapTextureManager;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Direction;
+import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
 import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
@@ -24,6 +27,19 @@ public final class DoorBlockRenderer extends GeoBlockRenderer<DoorMasterBlockEnt
         // Uses textures/block/puertilla_glowing.png. The base texture still
         // renders independently, so a glow-layer failure cannot hide the door.
         addRenderLayer(new AutoGlowingGeoLayer<>(this));
+    }
+
+    @Override
+    public RenderLayer getRenderType(DoorMasterBlockEntity animatable, Identifier texture,
+                                     @Nullable VertexConsumerProvider bufferSource,
+                                     float tickDelta) {
+        // Render the base material as emissive/no-lighting. The door lives in a
+        // very dark hangar and the outside-facing normals were becoming almost
+        // black even though the PNG itself was loaded correctly.
+        //
+        // This render layer is also no-cull in practice for the entity geometry,
+        // so both sides of the thick GeckoLib cubes remain visible.
+        return RenderLayer.getEntityTranslucentEmissive(texture);
     }
 
     @Override
