@@ -9,6 +9,7 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mystrixstudio.doorsthehunt.door.DoorManager;
 import com.mystrixstudio.doorsthehunt.door.DoorRecord;
 import com.mystrixstudio.doorsthehunt.door.DoorStructure;
+import com.mystrixstudio.doorsthehunt.block.entity.DoorMasterBlockEntity;
 import com.mystrixstudio.doorsthehunt.network.DoorNetworking;
 import com.mystrixstudio.doorsthehunt.network.PreviewPayload;
 import com.mystrixstudio.doorsthehunt.placement.DoorPlacementSessions;
@@ -89,6 +90,10 @@ public final class DoorCommands {
                 .then(literal("center").then(doorArgument().executes(DoorCommands::center)))
                 .then(literal("validate").then(doorArgument().executes(DoorCommands::validate)))
                 .then(literal("repair").then(doorArgument().executes(DoorCommands::repair)))
+                .then(literal("soundtest")
+                        .then(doorArgument()
+                                .then(literal("open").executes(ctx -> soundTest(ctx, true)))
+                                .then(literal("close").executes(ctx -> soundTest(ctx, false)))))
 
                 .then(literal("preview")
                         .then(literal("off").executes(DoorCommands::previewOff))
@@ -230,6 +235,30 @@ public final class DoorCommands {
 
     private static int repair(CommandContext<ServerCommandSource> ctx) {
         return reply(ctx, DoorManager.repair(ctx.getSource().getServer(), id(ctx)));
+    }
+
+    private static int soundTest(CommandContext<ServerCommandSource> ctx, boolean opening) {
+        DoorRecord record = DoorManager.get(ctx.getSource().getServer(), id(ctx));
+        if (record == null) return error(ctx, "No existe esa puerta.");
+
+        ServerWorld world = DoorManager.resolveWorld(ctx.getSource().getServer(), record);
+        if (world == null) return error(ctx, "Dimensión no disponible.");
+
+        world.getChunk(record.masterPos());
+        if (!(world.getBlockEntity(record.masterPos()) instanceof DoorMasterBlockEntity door)) {
+            return error(ctx, "El master de la puerta no está disponible. Usa /puerta repair " + record.id());
+        }
+
+        door.playSoundTest(opening);
+        BlockPos origin = door.getSoundOrigin();
+        ctx.getSource().sendFeedback(
+                () -> Text.literal("Sound test " + (opening ? "OPEN" : "CLOSE")
+                        + " para '" + record.id() + "' desde "
+                        + origin.getX() + " " + origin.getY() + " " + origin.getZ()
+                        + " | radio fijo: 64 bloques."),
+                false
+        );
+        return 1;
     }
 
     private static int info(CommandContext<ServerCommandSource> ctx) {
