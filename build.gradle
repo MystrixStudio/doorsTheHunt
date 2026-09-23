@@ -4,9 +4,13 @@ plugins {
 }
 
 allprojects {
-    version = project.mod_version
-    group = project.maven_group
+    version = mod_version
+    group = maven_group
 }
+
+def releaseVersion = mod_version.toString()
+def serverLibsDir = project(':server').layout.buildDirectory.dir('libs')
+def clientLibsDir = project(':client').layout.buildDirectory.dir('libs')
 
 subprojects {
     repositories {
@@ -23,7 +27,6 @@ subprojects {
         }
 
         java {
-            withSourcesJar()
             sourceCompatibility = JavaVersion.VERSION_21
             targetCompatibility = JavaVersion.VERSION_21
         }
@@ -38,11 +41,11 @@ subprojects {
 tasks.register('collectJars', Copy) {
     dependsOn ':server:remapJar', ':client:remapJar'
 
-    from(project(':server').layout.buildDirectory.dir('libs')) {
-        include "doorsTheHunt-server-${project.mod_version}.jar"
+    from(serverLibsDir) {
+        include "doorsTheHunt-server-${releaseVersion}.jar"
     }
-    from(project(':client').layout.buildDirectory.dir('libs')) {
-        include "doorsTheHunt-client-${project.mod_version}.jar"
+    from(clientLibsDir) {
+        include "doorsTheHunt-client-${releaseVersion}.jar"
     }
 
     into layout.buildDirectory.dir('dist')
