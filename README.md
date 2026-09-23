@@ -17,6 +17,7 @@ The project is owned by **MystrixStudio** and uses an original implementation. B
 - GeckoLib renders and animates the supplied `puertilla` model on the client.
 - Client mod is mandatory. The dedicated server verifies that the client advertises the Doors The Hunt networking channel.
 - Operator placement mode shows the `7×7×1` volume, center/master point, blocked cells and facing direction before placement.
+- Right-click interaction on either the master or any ghost routes back to the master and toggles the door for creative players or OP level 2+.
 - Dedicated-server code and client rendering code are separated through Loom split environment source sets.
 
 ## Master / ghost layout
@@ -74,6 +75,31 @@ The client preview displays:
 - an action-bar status showing ID, master coordinates, facing and whether placement is valid.
 
 Right-click confirms placement. `/puerta cancel` exits placement mode.
+
+## Manual right-click control
+
+Once a door exists, right-clicking **any part of the 7×7 multiblock** works:
+
+```text
+right click master/ghost
+        ↓
+resolve master
+        ↓
+server permission check
+        ↓
+creative OR OP level 2+
+        ↓
+toggle door
+```
+
+Behavior:
+
+- `CLOSED` / `CLOSING` → open.
+- `OPEN` / `OPENING` → close.
+- Non-creative, non-OP players cannot manually toggle the door.
+- `/puerta lock <id>` disables manual right-click control.
+- OP commands remain authoritative, so a locked door can still be intentionally opened/closed with `/puerta open` and `/puerta close`.
+- The client only consumes/predicts the interaction; the actual state change happens on the server.
 
 ## IDs
 
@@ -143,6 +169,8 @@ The server is authoritative for:
 - facing;
 - collision state;
 - opening/closing transitions;
+- right-click permission checks;
+- lock enforcement;
 - command permissions;
 - multiblock creation/deletion;
 - validation and repair.
@@ -156,7 +184,8 @@ The client is responsible for:
 - `idle`, `open`, `close` and `open_idle` animations;
 - placement preview;
 - center/master visual guide;
-- facing indicator.
+- facing indicator;
+- interaction prediction only.
 
 The client cannot authoritatively change a door state.
 
@@ -169,6 +198,7 @@ Ghost blocks are intentionally cheap:
 - no drops;
 - resolve the master from `local_x/local_y/facing`;
 - use the master BlockEntity for collision state;
+- route right-click interaction to the master;
 - breaking any part as an OP removes the registered door as one multiblock.
 
 If a structure is damaged by external world editing, use:
@@ -225,4 +255,3 @@ open_idle
 - Fabric Loader `>= 0.19.5`
 - Fabric API `0.116.15+1.21.1`
 - GeckoLib `4.7.7`
-
