@@ -6,7 +6,8 @@
         "stream": false,
         "preload": true,
         "volume": 1.0,
-        "pitch": 1.0
+        "pitch": 1.0,
+        "attenuation_distance": 64
       }
     ]
   },
@@ -17,7 +18,8 @@
         "stream": false,
         "preload": true,
         "volume": 1.0,
-        "pitch": 1.0
+        "pitch": 1.0,
+        "attenuation_distance": 64
       }
     ]
   }
