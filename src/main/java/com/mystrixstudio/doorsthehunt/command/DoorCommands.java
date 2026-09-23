@@ -1,11 +1,14 @@
 package com.mystrixstudio.doorsthehunt.command;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mystrixstudio.doorsthehunt.door.DoorManager;
 import com.mystrixstudio.doorsthehunt.door.DoorRecord;
+import com.mystrixstudio.doorsthehunt.door.DoorStructure;
 import com.mystrixstudio.doorsthehunt.network.DoorNetworking;
 import com.mystrixstudio.doorsthehunt.network.PreviewPayload;
 import com.mystrixstudio.doorsthehunt.placement.DoorPlacementSessions;
@@ -40,24 +43,40 @@ public final class DoorCommands {
     private static LiteralArgumentBuilder<ServerCommandSource> buildRoot() {
         return literal("puerta")
                 .requires(source -> source.hasPermissionLevel(2))
+
                 .then(literal("create")
                         .then(idArgument("id")
-                                .executes(ctx -> startPlacement(ctx, id(ctx)))))
+                                .executes(ctx -> startPlacement(
+                                        ctx,
+                                        id(ctx),
+                                        DoorStructure.DEFAULT_WIDTH,
+                                        DoorStructure.DEFAULT_HEIGHT,
+                                        DoorStructure.DEFAULT_DEPTH))
+                                .then(literal("size")
+                                        .then(argument("width", IntegerArgumentType.integer(1, DoorStructure.MAX_WIDTH))
+                                                .then(argument("height", IntegerArgumentType.integer(1, DoorStructure.MAX_HEIGHT))
+                                                        .executes(ctx -> startPlacement(
+                                                                ctx,
+                                                                id(ctx),
+                                                                IntegerArgumentType.getInteger(ctx, "width"),
+                                                                IntegerArgumentType.getInteger(ctx, "height"),
+                                                                1))
+                                                        .then(argument("depth", IntegerArgumentType.integer(1, DoorStructure.MAX_DEPTH))
+                                                                .executes(ctx -> startPlacement(
+                                                                        ctx,
+                                                                        id(ctx),
+                                                                        IntegerArgumentType.getInteger(ctx, "width"),
+                                                                        IntegerArgumentType.getInteger(ctx, "height"),
+                                                                        IntegerArgumentType.getInteger(ctx, "depth")))))))))
+
                 .then(literal("cancel").executes(DoorCommands::cancelPlacement))
+
                 .then(literal("createat")
-                        .then(idArgument("id")
-                                .then(argument("pos", BlockPosArgumentType.blockPos())
-                                        .executes(ctx -> createAt(ctx, false, null))
-                                        .then(argument("facing", com.mojang.brigadier.arguments.StringArgumentType.word())
-                                                .suggests(DoorCommands::suggestDirections)
-                                                .executes(ctx -> createAt(ctx, false, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "facing")))))))
+                        .then(createAtTree(false)))
+
                 .then(literal("forcecreateat")
-                        .then(idArgument("id")
-                                .then(argument("pos", BlockPosArgumentType.blockPos())
-                                        .executes(ctx -> createAt(ctx, true, null))
-                                        .then(argument("facing", com.mojang.brigadier.arguments.StringArgumentType.word())
-                                                .suggests(DoorCommands::suggestDirections)
-                                                .executes(ctx -> createAt(ctx, true, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "facing")))))))
+                        .then(createAtTree(true)))
+
                 .then(literal("open").then(doorArgument().executes(ctx -> doorOperation(ctx, true))))
                 .then(literal("close").then(doorArgument().executes(ctx -> doorOperation(ctx, false))))
                 .then(literal("toggle").then(doorArgument().executes(DoorCommands::toggle)))
@@ -70,9 +89,11 @@ public final class DoorCommands {
                 .then(literal("center").then(doorArgument().executes(DoorCommands::center)))
                 .then(literal("validate").then(doorArgument().executes(DoorCommands::validate)))
                 .then(literal("repair").then(doorArgument().executes(DoorCommands::repair)))
+
                 .then(literal("preview")
                         .then(literal("off").executes(DoorCommands::previewOff))
                         .then(doorArgument().executes(DoorCommands::previewDoor)))
+
                 .then(literal("group")
                         .then(literal("create").then(groupArgument().executes(DoorCommands::groupCreate)))
                         .then(literal("delete").then(groupArgument().executes(DoorCommands::groupDelete)))
@@ -82,6 +103,54 @@ public final class DoorCommands {
                         .then(literal("close").then(groupArgument().executes(ctx -> groupSet(ctx, false))))
                         .then(literal("info").then(groupArgument().executes(DoorCommands::groupInfo)))
                         .then(literal("list").executes(DoorCommands::groupList)));
+    }
+
+    private static com.mojang.brigadier.builder.RequiredArgumentBuilder<ServerCommandSource, Identifier> createAtTree(boolean force) {
+        return idArgument("id")
+                .then(argument("pos", BlockPosArgumentType.blockPos())
+                        .executes(ctx -> createAt(
+                                ctx, force, null,
+                                DoorStructure.DEFAULT_WIDTH,
+                                DoorStructure.DEFAULT_HEIGHT,
+                                DoorStructure.DEFAULT_DEPTH))
+
+                        .then(argument("facing", StringArgumentType.word())
+                                .suggests(DoorCommands::suggestDirections)
+                                .executes(ctx -> createAt(
+                                        ctx,
+                                        force,
+                                        StringArgumentType.getString(ctx, "facing"),
+                                        DoorStructure.DEFAULT_WIDTH,
+                                        DoorStructure.DEFAULT_HEIGHT,
+                                        DoorStructure.DEFAULT_DEPTH)))
+
+                        .then(literal("size")
+                                .then(argument("width", IntegerArgumentType.integer(1, DoorStructure.MAX_WIDTH))
+                                        .then(argument("height", IntegerArgumentType.integer(1, DoorStructure.MAX_HEIGHT))
+                                                .executes(ctx -> createAt(
+                                                        ctx,
+                                                        force,
+                                                        null,
+                                                        IntegerArgumentType.getInteger(ctx, "width"),
+                                                        IntegerArgumentType.getInteger(ctx, "height"),
+                                                        1))
+                                                .then(argument("depth", IntegerArgumentType.integer(1, DoorStructure.MAX_DEPTH))
+                                                        .executes(ctx -> createAt(
+                                                                ctx,
+                                                                force,
+                                                                null,
+                                                                IntegerArgumentType.getInteger(ctx, "width"),
+                                                                IntegerArgumentType.getInteger(ctx, "height"),
+                                                                IntegerArgumentType.getInteger(ctx, "depth")))
+                                                        .then(argument("facing", StringArgumentType.word())
+                                                                .suggests(DoorCommands::suggestDirections)
+                                                                .executes(ctx -> createAt(
+                                                                        ctx,
+                                                                        force,
+                                                                        StringArgumentType.getString(ctx, "facing"),
+                                                                        IntegerArgumentType.getInteger(ctx, "width"),
+                                                                        IntegerArgumentType.getInteger(ctx, "height"),
+                                                                        IntegerArgumentType.getInteger(ctx, "depth")))))))));
     }
 
     private static com.mojang.brigadier.builder.RequiredArgumentBuilder<ServerCommandSource, Identifier> idArgument(String name) {
@@ -96,26 +165,47 @@ public final class DoorCommands {
         return idArgument("group").suggests(DoorCommands::suggestGroups);
     }
 
-    private static int startPlacement(CommandContext<ServerCommandSource> ctx, String id) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        return reply(ctx, DoorPlacementSessions.start(ctx.getSource().getPlayerOrThrow(), id));
+    private static int startPlacement(CommandContext<ServerCommandSource> ctx, String id,
+                                      int width, int height, int depth)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        return reply(ctx, DoorPlacementSessions.start(
+                ctx.getSource().getPlayerOrThrow(), id, width, height, depth));
     }
 
-    private static int cancelPlacement(CommandContext<ServerCommandSource> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int cancelPlacement(CommandContext<ServerCommandSource> ctx)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayerEntity player = ctx.getSource().getPlayerOrThrow();
         DoorPlacementSessions.cancel(player);
         ctx.getSource().sendFeedback(() -> Text.literal("Modo colocación cancelado."), false);
         return 1;
     }
 
-    private static int createAt(CommandContext<ServerCommandSource> ctx, boolean force, String facingRaw) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int createAt(CommandContext<ServerCommandSource> ctx, boolean force, String facingRaw,
+                                int width, int height, int depth)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         String id = id(ctx);
         BlockPos pos = BlockPosArgumentType.getBlockPos(ctx, "pos");
         ServerPlayerEntity player = ctx.getSource().getPlayerOrThrow();
-        Direction facing = facingRaw == null ? player.getHorizontalFacing() : Direction.byName(facingRaw.toLowerCase(Locale.ROOT));
+
+        Direction facing = facingRaw == null
+                ? player.getHorizontalFacing()
+                : Direction.byName(facingRaw.toLowerCase(Locale.ROOT));
+
         if (facing == null || !facing.getAxis().isHorizontal()) {
             return error(ctx, "Facing debe ser north, south, east o west.");
         }
-        return reply(ctx, DoorManager.create(ctx.getSource().getServer(), ctx.getSource().getWorld(), id, pos, facing, force));
+
+        return reply(ctx, DoorManager.create(
+                ctx.getSource().getServer(),
+                ctx.getSource().getWorld(),
+                id,
+                pos,
+                facing,
+                width,
+                height,
+                depth,
+                force
+        ));
     }
 
     private static int doorOperation(CommandContext<ServerCommandSource> ctx, boolean open) {
@@ -148,11 +238,12 @@ public final class DoorCommands {
 
         String message = "ID=" + record.id()
                 + " | " + record.dimension()
-                + " | CENTRO=" + record.masterPos().getX() + " " + record.masterPos().getY() + " " + record.masterPos().getZ()
+                + " | ANCLA=" + record.masterPos().getX() + " " + record.masterPos().getY() + " " + record.masterPos().getZ()
                 + " | facing=" + record.facing().asString()
                 + " | state=" + record.state()
                 + " | locked=" + record.locked()
-                + " | multiblock=7x7x1 (1 master + 48 ghosts)";
+                + " | size=" + record.width() + "x" + record.height() + "x" + record.depth()
+                + " | volume=" + record.volume();
 
         ctx.getSource().sendFeedback(() -> Text.literal(message), false);
         return 1;
@@ -164,14 +255,17 @@ public final class DoorCommands {
             ctx.getSource().sendFeedback(() -> Text.literal("No hay puertas registradas."), false);
             return 1;
         }
+
         ctx.getSource().sendFeedback(
-                () -> Text.literal("Puertas (" + all.size() + "): " + String.join(", ", all.stream().map(DoorRecord::id).toList())),
+                () -> Text.literal("Puertas (" + all.size() + "): "
+                        + String.join(", ", all.stream().map(DoorRecord::id).toList())),
                 false
         );
         return all.size();
     }
 
-    private static int teleport(CommandContext<ServerCommandSource> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int teleport(CommandContext<ServerCommandSource> ctx)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         DoorRecord record = DoorManager.get(ctx.getSource().getServer(), id(ctx));
         if (record == null) return error(ctx, "No existe esa puerta.");
 
@@ -180,44 +274,64 @@ public final class DoorCommands {
 
         ServerPlayerEntity player = ctx.getSource().getPlayerOrThrow();
         BlockPos p = record.masterPos();
-        player.teleport(world, p.getX() + 0.5, p.getY() + 1.0, p.getZ() + 0.5, player.getYaw(), player.getPitch());
+        player.teleport(world, p.getX() + 0.5, p.getY() + 1.0, p.getZ() + 0.5,
+                player.getYaw(), player.getPitch());
         return 1;
     }
 
-    private static int center(CommandContext<ServerCommandSource> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int center(CommandContext<ServerCommandSource> ctx)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         DoorRecord record = DoorManager.get(ctx.getSource().getServer(), id(ctx));
         if (record == null) return error(ctx, "No existe esa puerta.");
 
         DoorNetworking.send(
                 ctx.getSource().getPlayerOrThrow(),
-                PreviewPayload.fixed(record.id(), record.masterPos(), record.facing())
+                PreviewPayload.fixed(
+                        record.id(),
+                        record.masterPos(),
+                        record.facing(),
+                        record.width(),
+                        record.height(),
+                        record.depth())
         );
 
         BlockPos p = record.masterPos();
         ctx.getSource().sendFeedback(
-                () -> Text.literal("Centro/master de '" + record.id() + "': " + p.getX() + " " + p.getY() + " " + p.getZ()
+                () -> Text.literal("Ancla/master de '" + record.id() + "': "
+                        + p.getX() + " " + p.getY() + " " + p.getZ()
+                        + " | " + record.width() + "x" + record.height() + "x" + record.depth()
                         + ". Preview visual activado."),
                 false
         );
         return 1;
     }
 
-    private static int previewDoor(CommandContext<ServerCommandSource> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int previewDoor(CommandContext<ServerCommandSource> ctx)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         DoorRecord record = DoorManager.get(ctx.getSource().getServer(), id(ctx));
         if (record == null) return error(ctx, "No existe esa puerta.");
 
         DoorNetworking.send(
                 ctx.getSource().getPlayerOrThrow(),
-                PreviewPayload.fixed(record.id(), record.masterPos(), record.facing())
+                PreviewPayload.fixed(
+                        record.id(),
+                        record.masterPos(),
+                        record.facing(),
+                        record.width(),
+                        record.height(),
+                        record.depth())
         );
+
         ctx.getSource().sendFeedback(
-                () -> Text.literal("Preview activo para '" + record.id() + "'. Usa /puerta preview off para ocultarlo."),
+                () -> Text.literal("Preview activo para '" + record.id()
+                        + "'. Usa /puerta preview off para ocultarlo."),
                 false
         );
         return 1;
     }
 
-    private static int previewOff(CommandContext<ServerCommandSource> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int previewOff(CommandContext<ServerCommandSource> ctx)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         DoorNetworking.send(ctx.getSource().getPlayerOrThrow(), PreviewPayload.off());
         return 1;
     }
@@ -246,8 +360,10 @@ public final class DoorCommands {
         String group = group(ctx);
         Set<String> members = DoorManager.state(ctx.getSource().getServer()).groups().get(group);
         if (members == null) return error(ctx, "No existe ese grupo.");
+
         ctx.getSource().sendFeedback(
-                () -> Text.literal("Grupo '" + group + "' (" + members.size() + "): " + String.join(", ", members)),
+                () -> Text.literal("Grupo '" + group + "' (" + members.size() + "): "
+                        + String.join(", ", members)),
                 false
         );
         return 1;
@@ -256,7 +372,9 @@ public final class DoorCommands {
     private static int groupList(CommandContext<ServerCommandSource> ctx) {
         Set<String> groups = DoorManager.state(ctx.getSource().getServer()).groups().keySet();
         ctx.getSource().sendFeedback(
-                () -> Text.literal(groups.isEmpty() ? "No hay grupos." : "Grupos: " + String.join(", ", groups)),
+                () -> Text.literal(groups.isEmpty()
+                        ? "No hay grupos."
+                        : "Grupos: " + String.join(", ", groups)),
                 false
         );
         return groups.size();
@@ -271,7 +389,9 @@ public final class DoorCommands {
     }
 
     private static String normalizeIdentifier(Identifier identifier) {
-        return "minecraft".equals(identifier.getNamespace()) ? identifier.getPath() : identifier.toString();
+        return "minecraft".equals(identifier.getNamespace())
+                ? identifier.getPath()
+                : identifier.toString();
     }
 
     private static int reply(CommandContext<ServerCommandSource> ctx, DoorManager.OperationResult result) {
@@ -285,17 +405,20 @@ public final class DoorCommands {
         return 0;
     }
 
-    private static CompletableFuture<Suggestions> suggestDoorIds(CommandContext<ServerCommandSource> ctx, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestDoorIds(
+            CommandContext<ServerCommandSource> ctx, SuggestionsBuilder builder) {
         DoorManager.state(ctx.getSource().getServer()).doors().keySet().forEach(builder::suggest);
         return builder.buildFuture();
     }
 
-    private static CompletableFuture<Suggestions> suggestGroups(CommandContext<ServerCommandSource> ctx, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestGroups(
+            CommandContext<ServerCommandSource> ctx, SuggestionsBuilder builder) {
         DoorManager.state(ctx.getSource().getServer()).groups().keySet().forEach(builder::suggest);
         return builder.buildFuture();
     }
 
-    private static CompletableFuture<Suggestions> suggestDirections(CommandContext<ServerCommandSource> ctx, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestDirections(
+            CommandContext<ServerCommandSource> ctx, SuggestionsBuilder builder) {
         builder.suggest("north").suggest("south").suggest("east").suggest("west");
         return builder.buildFuture();
     }
