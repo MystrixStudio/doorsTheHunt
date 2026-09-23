@@ -9,16 +9,28 @@ public final class DoorRecord {
     private final String dimension;
     private final BlockPos masterPos;
     private final Direction facing;
+    private final int width;
+    private final int height;
+    private final int depth;
     private DoorState state;
     private boolean locked;
 
     public DoorRecord(String id, String dimension, BlockPos masterPos, Direction facing, DoorState state, boolean locked) {
+        this(id, dimension, masterPos, facing, state, locked,
+                DoorStructure.DEFAULT_WIDTH, DoorStructure.DEFAULT_HEIGHT, DoorStructure.DEFAULT_DEPTH);
+    }
+
+    public DoorRecord(String id, String dimension, BlockPos masterPos, Direction facing, DoorState state, boolean locked,
+                      int width, int height, int depth) {
         this.id = id;
         this.dimension = dimension;
         this.masterPos = masterPos.toImmutable();
         this.facing = facing;
         this.state = state;
         this.locked = locked;
+        this.width = width;
+        this.height = height;
+        this.depth = depth;
     }
 
     public String id() { return id; }
@@ -27,6 +39,10 @@ public final class DoorRecord {
     public Direction facing() { return facing; }
     public DoorState state() { return state; }
     public boolean locked() { return locked; }
+    public int width() { return width; }
+    public int height() { return height; }
+    public int depth() { return depth; }
+    public long volume() { return DoorStructure.volume(width, height, depth); }
     public void setState(DoorState state) { this.state = state; }
     public void setLocked(boolean locked) { this.locked = locked; }
 
@@ -38,6 +54,9 @@ public final class DoorRecord {
         nbt.putString("facing", facing.asString());
         nbt.putString("state", state.name());
         nbt.putBoolean("locked", locked);
+        nbt.putInt("width", width);
+        nbt.putInt("height", height);
+        nbt.putInt("depth", depth);
         return nbt;
     }
 
@@ -52,13 +71,25 @@ public final class DoorRecord {
             state = DoorState.CLOSED;
         }
 
+        int width = nbt.getInt("width");
+        int height = nbt.getInt("height");
+        int depth = nbt.getInt("depth");
+        if (!DoorStructure.validDimensions(width, height, depth)) {
+            width = DoorStructure.DEFAULT_WIDTH;
+            height = DoorStructure.DEFAULT_HEIGHT;
+            depth = DoorStructure.DEFAULT_DEPTH;
+        }
+
         return new DoorRecord(
                 nbt.getString("id"),
                 nbt.getString("dimension"),
                 BlockPos.fromLong(nbt.getLong("pos")),
                 facing,
                 state,
-                nbt.getBoolean("locked")
+                nbt.getBoolean("locked"),
+                width,
+                height,
+                depth
         );
     }
 }

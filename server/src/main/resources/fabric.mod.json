@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "doorsthehunt",
+  "version": "${version}",
+  "name": "Doors The Hunt - Server",
+  "description": "Server-authoritative multiblock door logic, persistence, commands and networking.",
+  "authors": ["MystrixStudio"],
+  "license": "MIT",
+  "environment": "server",
+  "entrypoints": {
+    "main": ["com.mystrixstudio.doorsthehunt.DoorsTheHunt"]
+  },
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=21",
+    "fabric-api": "*",
+    "geckolib": ">=${geckolib_version}"
+  }
+}

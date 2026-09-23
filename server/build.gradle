@@ -1,0 +1,56 @@
+plugins {
+    id 'fabric-loom'
+}
+
+base {
+    archivesName = 'doorsTheHunt-server'
+}
+
+sourceSets {
+    main {
+        java.setSrcDirs(["${rootDir}/src/main/java"])
+        // Only this module owns fabric.mod.json.
+        resources.setSrcDirs(["src/main/resources"])
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings "net.fabricmc:yarn:${yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+    modImplementation "software.bernie.geckolib:geckolib-fabric-${minecraft_version}:${geckolib_version}"
+}
+
+def expandedVersion = version.toString()
+def expandedLoaderVersion = loader_version.toString()
+def expandedMinecraftVersion = minecraft_version.toString()
+def expandedGeckoLibVersion = geckolib_version.toString()
+
+processResources {
+    inputs.property 'version', expandedVersion
+    inputs.property 'loader_version', expandedLoaderVersion
+    inputs.property 'minecraft_version', expandedMinecraftVersion
+    inputs.property 'geckolib_version', expandedGeckoLibVersion
+
+    // Copy non-client shared resources without ever importing another fabric.mod.json.
+    from("${rootDir}/src/main/resources") {
+        exclude 'fabric.mod.json'
+        exclude 'assets/**'
+    }
+
+    filesMatching('fabric.mod.json') {
+        expand(
+                version: expandedVersion,
+                loader_version: expandedLoaderVersion,
+                minecraft_version: expandedMinecraftVersion,
+                geckolib_version: expandedGeckoLibVersion
+        )
+    }
+}
+
+jar {
+    from("${rootDir}/LICENSE") {
+        rename { "LICENSE_doorsTheHunt-server" }
+    }
+}

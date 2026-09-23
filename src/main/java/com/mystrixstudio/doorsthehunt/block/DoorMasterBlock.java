@@ -2,6 +2,7 @@ package com.mystrixstudio.doorsthehunt.block;
 
 import com.mystrixstudio.doorsthehunt.block.entity.DoorMasterBlockEntity;
 import com.mystrixstudio.doorsthehunt.block.entity.ModBlockEntities;
+import com.mystrixstudio.doorsthehunt.door.DoorInteraction;
 import com.mystrixstudio.doorsthehunt.door.DoorManager;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.block.Block;
@@ -17,6 +18,8 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.DirectionProperty;
 import net.minecraft.state.property.Properties;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
@@ -56,6 +59,11 @@ public final class DoorMasterBlock extends BlockWithEntity implements BlockEntit
             return VoxelShapes.empty();
         }
         return VoxelShapes.fullCube();
+    }
+
+    @Override
+    protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
+        return DoorInteraction.use(world, pos, player);
     }
 
     @Override

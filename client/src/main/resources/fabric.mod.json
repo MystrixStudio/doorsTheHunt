@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "id": "doorsthehunt",
   "version": "${version}",
-  "name": "Doors The Hunt",
-  "description": "Server-authoritative animated multiblock doors with persistent IDs and visual placement previews.",
+  "name": "Doors The Hunt - Client",
+  "description": "Client distribution with GeckoLib animated dynamic doors, placement preview and Veil lighting.",
   "authors": ["MystrixStudio"],
   "license": "MIT",
-  "environment": "*",
+  "environment": "client",
   "entrypoints": {
     "main": ["com.mystrixstudio.doorsthehunt.DoorsTheHunt"],
     "client": ["com.mystrixstudio.doorsthehunt.client.DoorsTheHuntClient"]
@@ -16,6 +16,7 @@
     "minecraft": "~${minecraft_version}",
     "java": ">=21",
     "fabric-api": "*",
-    "geckolib": ">=${geckolib_version}"
+    "geckolib": ">=${geckolib_version}",
+    "veil": ">=${veil_version} <4.6.0"
   }
 }

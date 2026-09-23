@@ -1,0 +1,26 @@
+{
+  "door_open": {
+    "sounds": [
+      {
+        "name": "doorsthehunt:door/door_open",
+        "stream": false,
+        "preload": true,
+        "volume": 1.0,
+        "pitch": 1.0,
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "door_close": {
+    "sounds": [
+      {
+        "name": "doorsthehunt:door/door_close",
+        "stream": false,
+        "preload": true,
+        "volume": 1.0,
+        "pitch": 1.0,
+        "attenuation_distance": 64
+      }
+    ]
+  }
+}
