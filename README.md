@@ -129,15 +129,61 @@ close
 open_idle
 ```
 
-## Texture
+## Texture / render pipeline
 
-The client uses:
+The GeckoLib model declares a logical UV atlas of **512×512** and resolves:
 
 ```text
-assets/doorsthehunt/textures/block/puertilla.png
+doorsthehunt:textures/block/puertilla.png
+doorsthehunt:textures/block/puertilla_glowing.png
 ```
 
-The repository texture has been restored from the texture embedded in the supplied Blockbench source and converted to the 512×512 UV resolution expected by the exported GeckoLib geometry.
+Phase 2 no longer trusts static PNG files committed under the shared root resources. The previous texture asset was found to be corrupt, which could make the giant door render as a nearly black rectangle.
+
+The client build now reconstructs both PNGs from validated Base64 source fragments:
+
+```text
+client/src/textureBase64/puertilla/
+client/src/textureBase64/puertilla_glowing/
+```
+
+`prepareDoorTextures` validates before packaging:
+
+- decoded byte count;
+- PNG signature;
+- IHDR;
+- exact 512×512 dimensions;
+- SHA-256.
+
+Only those generated, verified PNGs are packaged into the client JAR.
+
+### Dark-hangar rendering
+
+The base atlas is rendered with Minecraft's maximum packed light so the navy/metal surface remains visible even in an intentionally dark hangar.
+
+The emissive cyan details are then rendered as a separate GeckoLib `AutoGlowingGeoLayer`.
+
+Veil lighting is supplementary and isolated behind an error boundary. If Veil fails, the base texture and GeckoLib emissive layer continue rendering.
+
+The renderer also keeps:
+
+- dynamic X/Y/Z scale;
+- even-width center compensation;
+- rendering outside the master block's normal bounding box;
+- a 512-block block-entity render distance.
+
+### Runtime diagnostics
+
+At client startup `DoorTextureDiagnostics` verifies both active resource-manager textures.
+
+Expected log lines:
+
+```text
+Door base texture validated: doorsthehunt:textures/block/puertilla.png (512x512)
+Door glow texture validated: doorsthehunt:textures/block/puertilla_glowing.png (512x512)
+```
+
+If a resource pack or packaging problem replaces/removes either asset, the client log reports the exact missing/invalid texture instead of leaving only a black-door symptom.
 
 ## Ghost behavior
 
