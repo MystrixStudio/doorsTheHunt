@@ -11,6 +11,7 @@ public final class DoorsTheHuntClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         BlockEntityRendererFactories.register(ModBlockEntities.DOOR_MASTER, DoorBlockRenderer::new);
+        DoorVeilLights.register();
         ClientTickEvents.END_CLIENT_TICK.register(ClientPreviewManager::tick);
         ClientPlayNetworking.registerGlobalReceiver(PreviewPayload.ID, (payload, context) ->
                 context.client().execute(() -> ClientPreviewManager.apply(payload)));
