@@ -2,7 +2,8 @@ package com.mystrixstudio.doorsthehunt.block.entity;
 
 import com.mystrixstudio.doorsthehunt.door.DoorManager;
 import com.mystrixstudio.doorsthehunt.door.DoorState;
-import com.mystrixstudio.doorsthehunt.door.DoorStructure;\nimport com.mystrixstudio.doorsthehunt.sound.ModSounds;
+import com.mystrixstudio.doorsthehunt.door.DoorStructure;
+import com.mystrixstudio.doorsthehunt.sound.ModSounds;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.nbt.NbtCompound;
@@ -10,7 +11,6 @@ import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
