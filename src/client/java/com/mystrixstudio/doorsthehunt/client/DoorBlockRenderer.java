@@ -1,5 +1,6 @@
 package com.mystrixstudio.doorsthehunt.client;
 
+import com.mystrixstudio.doorsthehunt.DoorsTheHunt;
 import com.mystrixstudio.doorsthehunt.block.entity.DoorMasterBlockEntity;
 import com.mystrixstudio.doorsthehunt.door.DoorStructure;
 import net.minecraft.client.render.LightmapTextureManager;
@@ -15,23 +16,30 @@ public final class DoorBlockRenderer extends GeoBlockRenderer<DoorMasterBlockEnt
     private static final float MODEL_BASE_HEIGHT_BLOCKS = 109.0F / 16.0F;
     private static final float MODEL_BASE_DEPTH_BLOCKS = 1.0F;
 
+    private static boolean veilFailureLogged;
+
     public DoorBlockRenderer(BlockEntityRendererFactory.Context context) {
         super(new DoorGeoModel());
 
-        // Bright cyan details use textures/block/puertilla_glowing.png.
+        // Uses textures/block/puertilla_glowing.png. The base texture still
+        // renders independently, so a glow-layer failure cannot hide the door.
         addRenderLayer(new AutoGlowingGeoLayer<>(this));
     }
 
     @Override
     public void render(DoorMasterBlockEntity entity, float tickDelta, MatrixStack matrices,
                        VertexConsumerProvider vertexConsumers, int light, int overlay) {
-        // The Hunt hangars are intentionally very dark. Rendering the base atlas
-        // with the normal block light made the whole 62x52 door appear black even
-        // though the texture was loaded correctly. Keep the actual atlas visible
-        // at full brightness; the _glowing layer and Veil lights still provide the
-        // neon/emissive effect on top of it.
-        super.render(entity, tickDelta, matrices, vertexConsumers,
-                LightmapTextureManager.MAX_LIGHT_COORDINATE, overlay);
+        // Phase 2: the hangar is intentionally dark, so the full door atlas is
+        // rendered at max light. This guarantees that the dark-blue metal panels
+        // remain readable instead of collapsing into a black rectangle.
+        super.render(
+                entity,
+                tickDelta,
+                matrices,
+                vertexConsumers,
+                LightmapTextureManager.MAX_LIGHT_COORDINATE,
+                overlay
+        );
     }
 
     @Override
@@ -41,8 +49,22 @@ public final class DoorBlockRenderer extends GeoBlockRenderer<DoorMasterBlockEnt
         DoorMasterBlockEntity door = getAnimatable();
         if (door == null) return;
 
-        DoorVeilLights.touch(door);
+        // Veil is supplementary. Never let a Veil/API problem cancel the
+        // GeckoLib base-texture render.
+        try {
+            DoorVeilLights.touch(door);
+        } catch (Throwable throwable) {
+            if (!veilFailureLogged) {
+                veilFailureLogged = true;
+                DoorsTheHunt.LOGGER.warn(
+                        "Veil door lighting failed; continuing with base texture + GeckoLib glow.",
+                        throwable
+                );
+            }
+        }
 
+        // Even dimensions such as 62 blocks have their geometric center half a
+        // block away from the bottom-center-left master anchor.
         matrices.translate(
                 DoorStructure.centerOffset(door.getWidth()),
                 0.0,
@@ -52,11 +74,14 @@ public final class DoorBlockRenderer extends GeoBlockRenderer<DoorMasterBlockEnt
         float scaleX = door.getWidth() / MODEL_BASE_WIDTH_BLOCKS;
         float scaleY = door.getHeight() / MODEL_BASE_HEIGHT_BLOCKS;
         float scaleZ = door.getDepth() / MODEL_BASE_DEPTH_BLOCKS;
+
         matrices.scale(scaleX, scaleY, scaleZ);
     }
 
     @Override
     public boolean rendersOutsideBoundingBox(DoorMasterBlockEntity blockEntity) {
+        // Required for 62x52 (and larger) doors: the geometry extends far beyond
+        // the single master block's vanilla block-entity bounding box.
         return true;
     }
 
