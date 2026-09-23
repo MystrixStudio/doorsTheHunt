@@ -101,8 +101,101 @@ def prepareDoorSounds = tasks.register("prepareDoorSounds") {
 }
 
 sourceSets.main.resources.srcDir(generatedSoundResources)
+
+def textureBase64RootPath = file("src/textureBase64").absolutePath
+def generatedTextureResources = layout.buildDirectory.dir("generated/doorTextures")
+
+def prepareDoorTextures = tasks.register("prepareDoorTextures") {
+    inputs.dir(textureBase64RootPath)
+    outputs.dir(generatedTextureResources)
+
+    doLast {
+        File inputRoot = new File(textureBase64RootPath)
+        File outputRoot = outputs.files.singleFile
+
+        if (outputRoot.exists()) {
+            outputRoot.deleteDir()
+        }
+
+        File textureDir = new File(outputRoot, "assets/doorsthehunt/textures/block")
+        if (!textureDir.mkdirs() && !textureDir.isDirectory()) {
+            throw new GradleException("Could not create generated texture directory: " + textureDir)
+        }
+
+        def textures = [
+                puertilla: [
+                        bytes: 8742,
+                        sha256: "55d590b3bb2cb9e7fec33e9c31bbbcfa78d353a172cbf874d7cbf333156009ef"
+                ],
+                puertilla_glowing: [
+                        bytes: 6473,
+                        sha256: "75357fa59968a23a2f9622bba8fff34be3c56e921182312cba2f4192b927f646"
+                ]
+        ]
+
+        textures.each { String textureName, Map expected ->
+            File sourceDir = new File(inputRoot, textureName)
+            File[] parts = sourceDir.listFiles({ File dir, String name ->
+                name.startsWith("part") && name.endsWith(".txt")
+            } as FilenameFilter)
+
+            if (parts == null || parts.length == 0) {
+                throw new GradleException("No encoded texture parts found for " + textureName)
+            }
+
+            Arrays.sort(parts, Comparator.comparingInt { File part ->
+                Integer.parseInt(part.name.substring(4, part.name.length() - 4))
+            })
+
+            StringBuilder encoded = new StringBuilder()
+            parts.each { File part ->
+                encoded.append(part.getText("UTF-8").trim())
+            }
+
+            byte[] texture = java.util.Base64.getDecoder().decode(encoded.toString())
+            if (texture.length != expected.bytes) {
+                throw new GradleException(textureName + " decoded to " + texture.length
+                        + " bytes; expected " + expected.bytes)
+            }
+
+            if (texture.length < 24
+                    || texture[0] != (byte) 0x89
+                    || texture[1] != (byte) 0x50
+                    || texture[2] != (byte) 0x4E
+                    || texture[3] != (byte) 0x47) {
+                throw new GradleException(textureName + " is not a valid PNG payload")
+            }
+
+            int width = ((texture[16] & 0xff) << 24)
+                    | ((texture[17] & 0xff) << 16)
+                    | ((texture[18] & 0xff) << 8)
+                    | (texture[19] & 0xff)
+            int height = ((texture[20] & 0xff) << 24)
+                    | ((texture[21] & 0xff) << 16)
+                    | ((texture[22] & 0xff) << 8)
+                    | (texture[23] & 0xff)
+
+            if (width != 512 || height != 512) {
+                throw new GradleException(textureName + " must be 512x512, got "
+                        + width + "x" + height)
+            }
+
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(texture)
+            String sha256 = digest.collect { String.format("%02x", it & 0xff) }.join()
+            if (sha256 != expected.sha256) {
+                throw new GradleException(textureName + " SHA-256 mismatch: " + sha256)
+            }
+
+            new File(textureDir, textureName + ".png").bytes = texture
+        }
+    }
+}
+
+sourceSets.main.resources.srcDir(generatedTextureResources)
+
 tasks.named("processResources") {
     dependsOn prepareDoorSounds
+    dependsOn prepareDoorTextures
 }
 
 def expandedVersion = version.toString()
@@ -122,6 +215,10 @@ processResources {
     // but never a second fabric.mod.json.
     from("${rootDir}/src/main/resources") {
         exclude 'fabric.mod.json'
+        // Phase 2: old repository PNGs are intentionally ignored. The client
+        // build injects verified generated versions from src/textureBase64.
+        exclude 'assets/doorsthehunt/textures/block/puertilla.png'
+        exclude 'assets/doorsthehunt/textures/block/puertilla_glowing.png'
     }
 
     filesMatching('fabric.mod.json') {
