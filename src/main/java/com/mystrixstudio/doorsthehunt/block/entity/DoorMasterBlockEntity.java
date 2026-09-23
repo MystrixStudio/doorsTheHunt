@@ -92,7 +92,20 @@ public final class DoorMasterBlockEntity extends BlockEntity implements GeoBlock
         return true;
     }
 
-    private BlockPos getSoundOrigin() {
+    public void playSoundTest(boolean opening) {
+        if (world == null || world.isClient) return;
+
+        world.playSound(
+                null,
+                getSoundOrigin(),
+                opening ? ModSounds.DOOR_OPEN : ModSounds.DOOR_CLOSE,
+                SoundCategory.BLOCKS,
+                1.0F,
+                1.0F
+        );
+    }
+
+    public BlockPos getSoundOrigin() {
         Direction facing = getCachedState().contains(com.mystrixstudio.doorsthehunt.block.DoorMasterBlock.FACING)
                 ? getCachedState().get(com.mystrixstudio.doorsthehunt.block.DoorMasterBlock.FACING)
                 : Direction.NORTH;
