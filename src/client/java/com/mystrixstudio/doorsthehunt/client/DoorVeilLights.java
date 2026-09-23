@@ -90,7 +90,8 @@ public final class DoorVeilLights {
 
         Iterator<Map.Entry<String, DoorLights>> it = ACTIVE.entrySet().iterator();
         while (it.hasNext()) {
-            DoorLights lights = it.next();
+            Map.Entry<String, DoorLights> entry = it.next();
+            DoorLights lights = entry.getValue();
 
             if (client.world == null
                     || !client.world.getRegistryKey().getValue().toString().equals(lights.dimension)
