@@ -1,148 +1,236 @@
 # Doors The Hunt
 
-Animated multiblock door system for **Fabric 1.21.1 / Java 21**.
+Dynamic animated multiblock doors for **Fabric 1.21.1 / Java 21**.
 
-The project is owned by **MystrixStudio** and uses an original implementation. BetterDoors was only used as an architectural reference for the multiblock/ghost-block pattern; no BetterDoors source code or assets are included.
+The project is owned by **MystrixStudio**. BetterDoors was used only as an architectural reference for the master + ghost multiblock idea; no BetterDoors source code or assets are included.
 
 ## Core architecture
 
-- One `door_master` BlockEntity per door.
-- `7×7×1` invisible ghost-block volume: **1 master + 48 lightweight ghost blocks**.
-- Every ghost stores `local_x`, `local_y` and `facing`, allowing it to resolve the master without another BlockEntity.
-- Ghost collision delegates to the master state.
-- Server-authoritative `CLOSED → OPENING → OPEN → CLOSING` state machine.
+Each door is one logical object identified by a unique ID and stored server-side.
+
+- **1 master BlockEntity** per door.
+- A dynamic volume of lightweight invisible **ghost blocks**.
+- Door dimensions are stored per instance: `width × height × depth`.
+- Default size remains `7×7×1` for compatibility.
+- Supported limits:
+  - width: 1–128
+  - height: 1–128
+  - depth: 1–8
+  - total volume: up to 32,768 blocks
+- Server-authoritative state machine:
+  `CLOSED → OPENING → OPEN → CLOSING`.
 - Collision releases at 60% of opening and re-enables at 40% of closing.
-- Door IDs, groups, lock state, dimension, master position and facing persist in the server world through `PersistentState` (`doors_the_hunt.dat`).
-- Commands can load the master chunk when a door is operated remotely.
-- GeckoLib renders and animates the supplied `puertilla` model on the client.
-- Client mod is mandatory. The dedicated server verifies that the client advertises the Doors The Hunt networking channel.
-- Operator placement mode shows the `7×7×1` volume, center/master point, blocked cells and facing direction before placement.
-- Right-click interaction on either the master or any ghost routes back to the master and toggles the door for creative players or OP level 2+.
-- Dedicated-server code and client rendering code are separated through Loom split environment source sets.
+- Door metadata persists through `PersistentState`.
+- GeckoLib renders/animates the model only on the client.
+- Server and client are separate deployable JARs.
 
-## Master / ghost layout
-
-The master is the **bottom-center block**:
+A `62×52×1` door reserves 3,224 blocks:
 
 ```text
-local X: -3 -2 -1  0 +1 +2 +3
-local Y:  0 .. 6
-
-███████
-███████
-███████
-███████
-███████
-███████
-███★███
-   ↑
-MASTER / CENTER
+1 master + 3,223 ghost blocks
 ```
 
-For a north/south-facing door:
+Ghost blocks have no BlockEntity.
 
-```text
-X = masterX - 3 .. masterX + 3
-Y = masterY     .. masterY + 6
-Z = masterZ
-```
+## Dynamic size
 
-For an east/west-facing door:
-
-```text
-X = masterX
-Y = masterY     .. masterY + 6
-Z = masterZ - 3 .. masterZ + 3
-```
-
-## Visual placement helper
-
-Run:
+Create the default 7×7×1 door:
 
 ```text
 /puerta create hangar_01
 ```
 
-Then point at the desired placement block.
+Create the large door used for the Hunt hangar:
 
-The client preview displays:
+```text
+/puerta create portal_nave_01 size 62 52 1
+```
 
-- purple particles on the exact **CENTER / MASTER**;
-- a vertical purple center guide;
-- the exterior perimeter of the `7×7×1` ghost volume;
-- red blocker markers for occupied cells;
-- a forward electric-particle arrow showing the door facing;
-- an action-bar status showing ID, master coordinates, facing and whether placement is valid.
+The command enters visual placement mode. Point at the desired bottom anchor and right-click to confirm.
 
-Right-click confirms placement. `/puerta cancel` exits placement mode.
+Direct placement is also supported:
+
+```text
+/puerta createat portal_nave_01 <x> <y> <z> size 62 52 1 north
+```
+
+`forcecreateat` has the same dynamic-size syntax and skips occupied-space validation.
+
+## Anchor and geometric center
+
+The master is a **bottom-center anchor**.
+
+For odd widths there is one exact center block.
+
+For even widths such as 62, no single Minecraft block is the true center. Doors The Hunt therefore uses the lower/left center block as the master anchor and separately calculates the real geometric center.
+
+For width 62:
+
+```text
+local X = -30 ... 0 ... +31
+                     ↑
+                  master
+
+geometric center = master + 0.5 block laterally
+```
+
+The client preview marks both the master and the true geometric center.
+
+## Visual placement helper
+
+The preview is fully dynamic and shows:
+
+- master/anchor position;
+- real geometric center;
+- full perimeter for the selected dimensions;
+- occupied cells;
+- facing direction;
+- ID;
+- `width × height × depth`;
+- placement validity.
+
+For a `62×52×1` door the preview represents that complete volume rather than the old fixed 7×7 area.
+
+Particle counts are capped so giant previews do not flood the client.
+
+## Dynamic GeckoLib scale
+
+The supplied `puertilla` source model is approximately:
+
+```text
+112 × 109 × 16 model pixels
+≈ 7 × 6.8125 × 1 Minecraft blocks
+```
+
+The renderer scales that same animated model to the logical door dimensions:
+
+```text
+scaleX = width  / 7
+scaleY = height / 6.8125
+scaleZ = depth  / 1
+```
+
+For `62×52×1`:
+
+```text
+scaleX ≈ 8.857
+scaleY ≈ 7.633
+scaleZ = 1
+```
+
+The renderer is allowed outside the master block's normal render bounding box and uses an increased render distance, preventing a giant door from disappearing simply because the master itself is outside the camera frustum.
+
+Animations remain:
+
+```text
+idle
+open
+close
+open_idle
+```
+
+## Texture
+
+The client uses:
+
+```text
+assets/doorsthehunt/textures/block/puertilla.png
+```
+
+The repository texture has been restored from the texture embedded in the supplied Blockbench source and converted to the 512×512 UV resolution expected by the exported GeckoLib geometry.
+
+## Ghost behavior
+
+Dynamic ghosts deliberately do **not** store their huge logical X/Y coordinates in BlockState properties.
+
+Instead:
+
+- the server stores dimensions and anchor in the door registry;
+- a clicked ghost is resolved to its door from the registered dynamic volume;
+- ghost collision is represented by a lightweight `colliding` boolean;
+- when the animation crosses its collision threshold, all ghosts for that door update together;
+- no ghost has its own BlockEntity.
+
+The old compact `local_x/local_y` properties remain only in the state schema for compatibility with previously created blocks; dynamic doors no longer depend on those values to find the master.
 
 ## Manual right-click control
 
-Once a door exists, right-clicking **any part of the 7×7 multiblock** works:
+Right-clicking the master or **any ghost in the complete dynamic volume** routes to the same registered door.
 
-```text
-right click master/ghost
-        ↓
-resolve master
-        ↓
-server permission check
-        ↓
-creative OR OP level 2+
-        ↓
-toggle door
-```
+Manual control is allowed for:
+
+- OP level 2+, or
+- creative players.
 
 Behavior:
 
-- `CLOSED` / `CLOSING` → open.
-- `OPEN` / `OPENING` → close.
-- Non-creative, non-OP players cannot manually toggle the door.
-- `/puerta lock <id>` disables manual right-click control.
-- OP commands remain authoritative, so a locked door can still be intentionally opened/closed with `/puerta open` and `/puerta close`.
-- The client only consumes/predicts the interaction; the actual state change happens on the server.
-
-## IDs
-
-Door and group IDs use Minecraft identifier syntax.
-
-Valid examples:
-
 ```text
-hangar_01
-bunker/door_01
-thehunt:hangar_01
+CLOSED / CLOSING → OPEN
+OPEN / OPENING   → CLOSE
 ```
 
-Using `IdentifierArgumentType` means namespaced IDs containing `:` work directly in commands.
+`/puerta lock <id>` disables manual right-click operation. OP commands remain authoritative and can intentionally open/close a locked door.
 
-## Main commands
+## Persistence
 
-All commands require **OP permission level 2**.
+The server persists:
 
 ```text
-/puerta create <id>                    # visual placement mode; right click confirms
-/puerta cancel
-/puerta createat <id> <x y z> [facing]
-/puerta forcecreateat <id> <x y z> [facing]
+id
+dimension
+master/anchor position
+facing
+width
+height
+depth
+state
+locked
+groups
+```
 
+Legacy records without dimensions load as `7×7×1`.
+
+## Validation and repair
+
+```text
+/puerta validate <id>
+/puerta repair <id>
+```
+
+Validation checks the dynamic volume, master, dimensions, facing and stable collision state.
+
+Repair reconstructs missing/misaligned door parts but refuses to overwrite unrelated solid blocks.
+
+## Commands
+
+All administrative commands require OP permission level 2.
+
+```text
+/puerta create <id>
+/puerta create <id> size <width> <height>
+/puerta create <id> size <width> <height> <depth>
+/puerta cancel
+
+/puerta createat <id> <x y z>
+/puerta createat <id> <x y z> <facing>
+/puerta createat <id> <x y z> size <width> <height>
+/puerta createat <id> <x y z> size <width> <height> <depth> [facing]
+
+/puerta forcecreateat <id> <x y z> ...
 /puerta open <id>
 /puerta close <id>
 /puerta toggle <id>
-
 /puerta delete <id>
 /puerta lock <id>
 /puerta unlock <id>
-
 /puerta info <id>
 /puerta list
 /puerta tp <id>
-
-/puerta center <id>                    # highlight exact master/center
+/puerta center <id>
 /puerta preview <id>
 /puerta preview off
-
-/puerta validate <id>                  # verify master + all 48 ghost blocks
-/puerta repair <id>                    # safely reconstruct missing/misaligned door parts
+/puerta validate <id>
+/puerta repair <id>
 
 /puerta group create <group>
 /puerta group delete <group>
@@ -154,99 +242,64 @@ All commands require **OP permission level 2**.
 /puerta group list
 ```
 
-`/door` is an alias of `/puerta`.
+`/door` is an alias for `/puerta`.
 
-## Server / client responsibilities
-
-### Server
-
-The server is authoritative for:
-
-- unique door IDs;
-- door registry and groups;
-- persistent door state;
-- master location and dimension;
-- facing;
-- collision state;
-- opening/closing transitions;
-- right-click permission checks;
-- lock enforcement;
-- command permissions;
-- multiblock creation/deletion;
-- validation and repair.
-
-### Client
-
-The client is responsible for:
-
-- GeckoLib model rendering;
-- `puertilla` texture;
-- `idle`, `open`, `close` and `open_idle` animations;
-- placement preview;
-- center/master visual guide;
-- facing indicator;
-- interaction prediction only.
-
-The client cannot authoritatively change a door state.
-
-## Ghost-block behavior
-
-Ghost blocks are intentionally cheap:
-
-- no BlockEntity per ghost;
-- invisible normal render type;
-- no drops;
-- resolve the master from `local_x/local_y/facing`;
-- use the master BlockEntity for collision state;
-- route right-click interaction to the master;
-- breaking any part as an OP removes the registered door as one multiblock.
-
-If a structure is damaged by external world editing, use:
+IDs use Minecraft identifier syntax, including:
 
 ```text
-/puerta validate <id>
-/puerta repair <id>
+hangar_01
+bunker/door_01
+thehunt:hangar_01
 ```
 
-Repair refuses to overwrite unrelated solid blocks.
+## Server / client split
 
-## Persistence
+Build everything:
 
-Door metadata is saved server-side in the world through `DoorRegistryState`.
+```powershell
+.\gradlew.bat clean build
+```
 
-Persisted fields include:
+Outputs:
 
 ```text
-id
-dimension
-master position
-facing
-state
-locked
-groups
+server/build/libs/doorsTheHunt-server-1.0.0.jar
+client/build/libs/doorsTheHunt-client-1.0.0.jar
+
+build/dist/
+├── doorsTheHunt-server-1.0.0.jar
+└── doorsTheHunt-client-1.0.0.jar
 ```
 
-The master BlockEntity also saves its operational state and transition start tick.
+Dedicated server installs only the server JAR. Players install only the client JAR. Do not install both Doors The Hunt artifacts in the same environment.
 
-## Model
+### Server artifact
 
-The included `puertilla` model is approximately:
+Contains:
 
-```text
-112 px × 109 px × 16 px
-≈ 7 blocks × 6.81 blocks × 1 block
-```
+- dynamic multiblock creation/removal;
+- master + ghost blocks;
+- door registry and persistence;
+- dimensions;
+- collisions;
+- state machine;
+- commands;
+- right-click authorization;
+- groups;
+- networking.
 
-The multiblock reserves `7×7×1`.
+### Client artifact
 
-Animations:
+Contains the shared protocol/gameplay classes plus:
 
-```text
-idle
-open
-close
-open_idle
-```
+- GeckoLib renderer;
+- dynamic scaling;
+- `puertilla` texture/model/animations;
+- dynamic placement preview;
+- geometric-center helper;
+- facing indicator.
+
+The server JAR does not package client rendering assets.
 
 ## Dependencies
 
@@ -254,96 +307,4 @@ open_idle
 - Java `21`
 - Fabric Loader `>= 0.19.5`
 - Fabric API `0.116.15+1.21.1`
-- GeckoLib `4.7.7`
-
-
-## Separate server/client distributions
-
-The project builds **two different deployable JARs**:
-
-```text
-server/build/libs/doorsTheHunt-server-1.0.0.jar
-client/build/libs/doorsTheHunt-client-1.0.0.jar
-```
-
-A convenience task also copies both remapped artifacts to:
-
-```text
-build/dist/
-├── doorsTheHunt-server-1.0.0.jar
-└── doorsTheHunt-client-1.0.0.jar
-```
-
-Build everything with:
-
-```powershell
-.\gradlew clean build
-```
-
-Or independently:
-
-```powershell
-.\gradlew :server:build
-.\gradlew :client:build
-```
-
-### Installation
-
-Dedicated server:
-
-```text
-mods/
-├── doorsTheHunt-server-1.0.0.jar
-├── fabric-api-...
-└── geckolib-...
-```
-
-Player client:
-
-```text
-mods/
-├── doorsTheHunt-client-1.0.0.jar
-├── fabric-api-...
-└── geckolib-...
-```
-
-Do **not** install both Doors The Hunt JARs in the same environment. They are environment-specific builds of the same mod ID and protocol.
-
-The server build contains:
-
-- block and BlockEntity registration;
-- 7×7×1 master/ghost multiblock logic;
-- door registry and PersistentState;
-- OP commands;
-- right-click authorization;
-- collision/state machine;
-- networking payload definitions and server synchronization.
-
-The client build contains the same shared gameplay/protocol classes required to understand the server plus:
-
-- GeckoLib renderer;
-- `puertilla` model/texture/animations;
-- visual placement preview;
-- center/master helper;
-- client payload receiver.
-
-The dedicated-server JAR does not package the client renderer or visual assets.
-
-## Minecraft 1.21.1 ghost coordinate encoding
-
-Minecraft 1.21.1 does not allow an `IntProperty` whose minimum is negative.
-
-Therefore ghost X coordinates are represented as:
-
-```text
-logical local_x   stored BlockState local_x
-      -3                    0
-      -2                    1
-      -1                    2
-       0                    3
-      +1                    4
-      +2                    5
-      +3                    6
-```
-
-The door geometry and master calculation still use logical coordinates `-3..+3`; only the serialized block-state value is encoded as `0..6`.
+- GeckoLib `>= 4.7.7`
